@@ -1,0 +1,1492 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Omnia</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><clipPath id='c'><rect width='32' height='32' rx='7'/></clipPath><g clip-path='url(%23c)'><rect width='32' height='32' fill='%23003153'/><rect y='27' width='32' height='5' fill='%23d9822b'/></g><text x='16' y='19.5' font-family='monospace' font-size='13' font-weight='bold' fill='%23ffffff' text-anchor='middle'>om</text></svg>">
+<style>
+/* ---- variante Blu di Prussia: colori (riga sotto la banda in arancio) ---- */
+:root {
+  --bg: #edf1f4; --panel: #f5f7f9; --panel-2: #fbfcfd; --line: #d3dce3; --line-strong: #9badbb;
+  --text: #1f2a33; --muted: #536373; --accent: #003153; --accent-text: #ffffff;
+  --ok: #2e7d32; --warn: #a15c00; --danger: #b81432; --focus: #3a6ea5;
+  --brand: #003153; --brand-text: #ffffff; --brand-line: #d9822b; --title: #003153;
+  --hi: #2f6ea3; --hi-bg: #e1ebf3;
+  --mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Inter, Roboto, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b1620; --panel: #11212e; --panel-2: #172a39; --line: #24394b; --line-strong: #44607a;
+    --text: #e4eaef; --muted: #9fb0c0; --accent: #e4eaef; --accent-text: #0b1620;
+    --ok: #6fbf73; --warn: #e0a040; --danger: #ef6b7a; --focus: #7aa7d8;
+    --brand: #00243d; --brand-text: #ffffff; --brand-line: #e0913f; --title: #9cc6e6;
+    --hi: #f0a050; --hi-bg: #3a2a1a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b1620; --panel: #11212e; --panel-2: #172a39; --line: #24394b; --line-strong: #44607a;
+  --text: #e4eaef; --muted: #9fb0c0; --accent: #e4eaef; --accent-text: #0b1620;
+  --ok: #6fbf73; --warn: #e0a040; --danger: #ef6b7a; --focus: #7aa7d8;
+  --brand: #00243d; --brand-text: #ffffff; --brand-line: #e0913f; --title: #9cc6e6;
+  --hi: #f0a050; --hi-bg: #3a2a1a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 15px; line-height: 1.5; }
+button, input, textarea, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.mono { font-family: var(--mono); }
+.muted { color: var(--muted); }
+.hidden { display: none !important; }
+
+/* ---- pulsanti ---- */
+.btn { display: inline-flex; align-items: center; gap: .4rem; border: 1px solid var(--line-strong); background: var(--panel-2);
+  padding: .45rem .8rem; border-radius: 6px; cursor: pointer; font-family: var(--mono); font-size: .8rem; white-space: nowrap; }
+a.btn { text-decoration: none; color: inherit; }
+.btn:hover { border-color: var(--text); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.btn.danger { color: var(--danger); border-color: var(--danger); background: transparent; }
+.btn.small { padding: .2rem .5rem; font-size: .75rem; }
+.btn.icon { padding: .2rem .45rem; }
+
+/* ---- schermata iniziale ---- */
+#start { min-height: 100%; display: grid; place-items: center; padding: 1.5rem 1rem; }
+.start-card { max-width: 520px; width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 2rem; }
+.start-card h1 { font-size: 1.4rem; font-weight: 500; margin: 0 0 .3rem; }
+.start-card p { margin: .5rem 0; }
+.start-actions { display: flex; flex-direction: column; gap: .6rem; margin-top: 1.4rem; }
+.start-actions .btn { justify-content: center; padding: .7rem 1rem; font-size: .85rem; }
+.notice { border: 1px solid var(--warn); color: var(--warn); border-radius: 6px; padding: .7rem .9rem; font-size: .9rem; margin-top: 1rem; }
+
+/* ---- struttura dell'app ---- */
+#app { height: 100%; display: grid; grid-template-rows: auto 1fr auto; }
+header.top { display: flex; align-items: center; gap: .8rem; padding: .6rem 1rem; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+.logo { width: 30px; height: 30px; border: 1px solid var(--text); border-radius: 5px; display: grid; place-items: center; font-family: var(--mono); font-size: .8rem; }
+.top-title { font-weight: 500; }
+.top-sub { font-family: var(--mono); font-size: .78rem; color: var(--muted); }
+.top-spacer { flex: 1; }
+.dirty-dot { font-family: var(--mono); font-size: .75rem; color: var(--warn); }
+
+.cols { display: grid; grid-template-columns: 200px 300px 1fr; min-height: 0; }
+.cols.two { grid-template-columns: 300px 1fr; }
+.col { min-height: 0; overflow: auto; border-right: 1px solid var(--line); }
+.col:last-child { border-right: 0; }
+.col-head { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: .7rem .9rem .5rem; display: flex; align-items: center; justify-content: space-between; gap: .5rem; border-bottom: 1px solid var(--line); }
+.col-head h2 { font-family: var(--mono); font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 500; margin: 0; }
+
+.nav-list { list-style: none; margin: 0; padding: .4rem; }
+.nav-item { width: 100%; text-align: left; border: 1px solid transparent; background: transparent; border-radius: 6px; padding: .45rem .6rem; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.nav-item:hover { background: var(--panel); }
+.nav-item.active { background: var(--panel-2); border-color: var(--line-strong); }
+.badge { font-family: var(--mono); font-size: .66rem; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 .3rem; }
+
+.el-row { display: flex; align-items: center; gap: .3rem; padding: .15rem .4rem; }
+.el-row .nav-item { flex: 1; min-width: 0; display: block; }
+.el-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.el-sub { display: block; font-family: var(--mono); font-size: .7rem; color: var(--muted); }
+.group-head { font-family: var(--mono); font-size: .72rem; color: var(--muted); padding: .7rem .9rem .2rem; text-transform: uppercase; letter-spacing: .04em; }
+.move { display: flex; flex-direction: column; gap: 2px; }
+.move .btn { padding: 0 .35rem; font-size: .7rem; line-height: 1.3; }
+.empty { padding: 1rem; color: var(--muted); font-size: .9rem; }
+
+/* ---- editor e moduli ---- */
+.editor { padding: 1rem 1.4rem 2rem; max-width: 860px; }
+.editor-head { display: flex; align-items: baseline; gap: .8rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.editor-head h1 { font-size: 1.25rem; font-weight: 500; margin: 0; }
+.mode { font-family: var(--mono); font-size: .72rem; padding: .1rem .45rem; border-radius: 4px; border: 1px solid; }
+.mode.new { color: var(--ok); } .mode.edit { color: var(--warn); }
+fieldset { border: 1px solid var(--line); border-radius: 8px; padding: .8rem 1rem 1rem; margin: 0 0 1rem; background: var(--panel); }
+legend { font-family: var(--mono); font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 0 .4rem; }
+.field { display: flex; flex-direction: column; gap: .25rem; margin-top: .7rem; }
+.field:first-of-type { margin-top: .2rem; }
+.field > label { font-size: .85rem; font-weight: 500; }
+.hint { font-size: .78rem; color: var(--muted); }
+.req::after { content: " *"; color: var(--danger); }
+input[type=text], input[type=url], input[type=email], input[type=number], input[type=date], input[type=search], textarea, select {
+  width: 100%; background: var(--panel-2); border: 1px solid var(--line-strong); border-radius: 6px; padding: .5rem .6rem; }
+textarea { resize: vertical; min-height: 5rem; }
+textarea.code { font-family: var(--mono); font-size: .8rem; min-height: 14rem; white-space: pre; tab-size: 4; }
+.row { display: flex; gap: .5rem; align-items: center; }
+.row > input { flex: 1; min-width: 0; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
+.grid2 > .field { margin-top: .2rem; }
+.grid2 + .hint { display: block; margin-top: .6rem; }
+input[type=text], input[type=number], input[type=date] { height: 2.5rem; line-height: 1.2; }
+.error-text { color: var(--danger); font-size: .78rem; font-family: var(--mono); }
+.list-rows { display: flex; flex-direction: column; gap: .4rem; margin-top: .4rem; }
+.list-row { display: flex; gap: .4rem; align-items: center; }
+.list-row input { min-width: 0; }
+.list-row .lbl { flex: 0 0 38%; }
+.list-row .val { flex: 1; }
+.check-row { display: flex; gap: .6rem; align-items: flex-start; margin-top: .9rem; font-size: .9rem; cursor: pointer; }
+.check-row input { margin-top: .25rem; width: 18px; height: 18px; flex-shrink: 0; }
+.actions-bar { position: sticky; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); padding: .7rem 0; display: flex; gap: .6rem; align-items: center; margin-top: 1rem; }
+.actions-bar .grow { flex: 1; }
+
+/* ---- barra di stato ---- */
+footer.status { padding: .35rem 1rem; font-family: var(--mono); font-size: .72rem; color: var(--muted); border-top: 1px solid var(--line); background: var(--panel); display: flex; gap: 1rem; flex-wrap: wrap; justify-content: space-between; }
+
+/* ---- finestre e avvisi ---- */
+dialog { border: 1px solid var(--line-strong); border-radius: 10px; background: var(--panel); color: var(--text); padding: 1.3rem 1.4rem; max-width: min(560px, calc(100vw - 32px)); width: 100%; }
+dialog::backdrop { background: rgba(0,0,0,.35); }
+dialog h3 { margin: 0 0 .6rem; font-weight: 500; }
+.dlg-actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1.2rem; flex-wrap: wrap; }
+.dlg-list { max-height: 50vh; overflow: auto; font-size: .85rem; margin: .5rem 0 0; padding-left: 1.1rem; }
+#toast { position: fixed; bottom: 2.6rem; left: 50%; transform: translateX(-50%); background: var(--accent); color: var(--accent-text); padding: .55rem 1rem; border-radius: 6px; font-size: .88rem; box-shadow: 0 6px 20px rgba(0,0,0,.2); opacity: 0; pointer-events: none; transition: opacity .2s; max-width: calc(100vw - 32px); }
+#toast.show { opacity: 1; }
+#toast.err { background: var(--danger); color: #fff; }
+
+/* ---- schermi stretti ---- */
+@media (max-width: 900px) {
+  #app { height: auto; min-height: 100%; }
+  .cols, .cols.two { grid-template-columns: 1fr; }
+  .col { border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
+  .col-nav .nav-list { display: flex; flex-wrap: wrap; gap: .3rem; }
+  .col-nav .nav-item { width: auto; }
+  .col-list { max-height: 45vh; overflow: auto; }
+  .grid2 { grid-template-columns: 1fr; }
+  .editor { padding: 1rem; }
+  .list-row { flex-wrap: wrap; }
+  .list-row .lbl { flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+
+/* ---- variante Blu di Prussia: banda in alto con riga arancio ---- */
+header.top { background: var(--brand); color: var(--brand-text); border-bottom: 4px solid var(--brand-line); }
+header.top .logo { border-color: currentColor; }
+header.top .top-sub { color: inherit; opacity: .85; }
+header.top .btn { background: transparent; color: var(--brand-text); border-color: rgba(255,255,255,.45); }
+header.top .btn:hover { border-color: var(--brand-text); }
+header.top .dirty-dot { color: #ffd08a; }
+.col-head h2, legend, dialog h3 { color: var(--title); }
+.col-head h2 { font-weight: 600; }
+.editor-head h1 { color: var(--title); }
+.start-card { padding: 0; overflow: hidden; background: var(--panel-2); }
+.start-band { background: var(--brand); color: var(--brand-text); border-bottom: 4px solid var(--brand-line); padding: 1rem 2rem; display: flex; align-items: center; gap: .8rem; }
+.start-band h1 { margin: 0; }
+.start-card .start-band .logo { margin: 0; border-color: currentColor; width: 36px; height: 36px; }
+.start-body { padding: 1.4rem 2rem 2rem; }
+input[type=checkbox], input[type=radio] { accent-color: var(--hi); }
+.col-nav .badge, .badge.hi { color: var(--hi); border-color: var(--hi); background: var(--hi-bg); }
+.btn.cur { color: var(--hi); border-color: var(--hi); background: var(--hi-bg); }
+mark { background: var(--hi-bg); color: inherit; border-bottom: 2px solid var(--hi); }
+
+/* ---- Omnia: elementi propri, costruiti con le variabili della guida ---- */
+@media (min-width: 901px) { .cols { grid-template-columns: 300px 320px 1fr; } }
+input[type=password] { width: 100%; background: var(--panel-2); border: 1px solid var(--line-strong); border-radius: 6px; padding: .5rem .6rem; height: 2.5rem; line-height: 1.2; }
+input.mono { font-family: var(--mono); font-size: .9rem; }
+.badge.warn { color: var(--warn); border-color: var(--warn); }
+.start-body h2 { font-size: 1.05rem; font-weight: 500; color: var(--title); margin: 0 0 .4rem; }
+.start-body .field:first-of-type { margin-top: .7rem; }
+.start-links { display: flex; justify-content: space-between; gap: .6rem; flex-wrap: wrap; margin-top: 1rem; }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--title); font-family: var(--mono); font-size: .78rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.where { font-family: var(--mono); font-size: .78rem; color: var(--muted); word-break: break-all; }
+.rcode { font-family: var(--mono); font-size: 1.2rem; letter-spacing: .06em; text-align: center; padding: .8rem 1rem; margin: .8rem 0; border: 1px dashed var(--line-strong); border-radius: 8px; background: var(--panel); word-break: break-all; user-select: all; }
+
+#q { width: 15rem; height: 2.1rem; padding: .3rem .6rem; background: rgba(255,255,255,.1); color: var(--brand-text); border-color: rgba(255,255,255,.45); }
+#q::placeholder { color: var(--brand-text); opacity: .7; }
+
+.tree { padding: .3rem 0 .8rem; }
+.tree .el-row .nav-item { display: flex; align-items: center; }
+.tree .el-row .nav-item .el-title { flex: 1; min-width: 0; }
+.tree .el-row.sub { padding-left: 1.5rem; }
+.tree .cont .el-title { font-weight: 600; }
+.head-acts { display: flex; gap: .3rem; align-items: center; }
+.pick { width: 16px; height: 16px; margin: 0 .15rem 0 .2rem; flex-shrink: 0; cursor: pointer; }
+.pick-hint { font-family: var(--mono); font-size: .72rem; color: var(--muted); padding: .2rem .9rem .3rem; margin: 0; }
+.check-row.pick-all { margin: .3rem .9rem .2rem; font-size: .85rem; }
+.caret { font-family: var(--mono); font-size: .7rem; color: var(--muted); width: 1rem; flex-shrink: 0; }
+.add-shelf { margin: .15rem 0 .5rem 2.2rem; }
+.tree .empty { padding: .2rem 0 .3rem 2.3rem; font-size: .82rem; }
+.el-sub .badge { margin-left: .3rem; }
+.list-path { font-family: var(--mono); font-size: .72rem; color: var(--muted); padding: .6rem .9rem .1rem; }
+.field-note textarea { min-height: 18rem; }
+.dlg-grid { display: grid; gap: .2rem; }
+dialog .grid2 { align-items: end; }
+.dlg-btns { display: flex; flex-direction: column; gap: .5rem; margin-top: .4rem; }
+.dlg-btns .btn { justify-content: flex-start; }
+.gen-out { font-family: var(--mono); font-size: 1rem; }
+
+@media (max-width: 900px) {
+  #q { order: 10; width: 100%; }
+  .editor .row { flex-wrap: wrap; }
+  .editor .row > input { flex-basis: 100%; }
+  .dlg-actions .btn { flex: 1 1 auto; justify-content: center; }
+}
+</style>
+<script>try { const t = localStorage.getItem('omnia:tema'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+
+<section id="start">
+  <div class="start-card">
+    <div class="start-band"><div class="logo">om</div><h1>Omnia</h1></div>
+    <div class="start-body">
+      <p class="muted">La tua cassettiera segreta: password, note e idee, cifrate sul tuo computer.</p>
+
+      <div id="pNoFs" class="panel hidden">
+        <div class="notice">Omnia legge e scrive il file della cassaforte con una funzione che c'è solo in Chrome e in Edge, su computer. Apri questo file con uno dei due.</div>
+      </div>
+
+      <div id="pChoose" class="panel hidden">
+        <p>Scegli la cartella dove tenere la cassaforte. Se è una cartella sincronizzata (Drive, Dropbox…) la ritrovi anche sugli altri computer: il file viaggia già cifrato.</p>
+        <div class="start-actions"><button class="btn primary" id="btnChoose" type="button">Scegli la cartella…</button></div>
+      </div>
+
+      <form id="pOpen" class="panel hidden" autocomplete="on">
+        <p class="where">cartella: <span id="openDir"></span></p>
+        <div class="field"><label for="openPw">Password</label><input type="password" id="openPw" autocomplete="current-password"></div>
+        <p class="hint hidden" id="openHint"></p>
+        <span class="error-text" id="openErr" role="alert"></span>
+        <div class="start-actions"><button class="btn primary" type="submit" id="btnOpen">Apri</button></div>
+        <div class="start-links">
+          <button type="button" class="linkbtn" id="btnForgot">Ho dimenticato la password</button>
+          <button type="button" class="linkbtn" id="btnOtherDir">Cambia cartella…</button>
+        </div>
+      </form>
+
+      <form id="pCreate" class="panel hidden" autocomplete="off">
+        <h2>Nuova cassaforte</h2>
+        <p class="where">cartella: <span id="createDir"></span></p>
+        <div class="field"><label for="newPw1" class="req">Password</label><input type="password" id="newPw1" autocomplete="new-password">
+          <span class="hint">Almeno 8 caratteri. Meglio una frase lunga che una parola complicata.</span></div>
+        <div class="field"><label for="newPw2" class="req">Ripeti la password</label><input type="password" id="newPw2" autocomplete="new-password"></div>
+        <div class="field"><label for="newHint">Suggerimento</label><input type="text" id="newHint" autocomplete="off">
+          <span class="hint">Facoltativo. Chi ha il file può leggerlo: non scriverci la password.</span></div>
+        <span class="error-text" id="createErr" role="alert"></span>
+        <div class="start-actions"><button class="btn primary" type="submit" id="btnCreate">Crea la cassaforte</button></div>
+        <div class="start-links"><button type="button" class="linkbtn" id="btnCreateOther">Cambia cartella…</button></div>
+      </form>
+
+      <form id="pRecover" class="panel hidden" autocomplete="off">
+        <h2>Reimposta la password</h2>
+        <p>Scrivi il codice di recupero che hai trascritto quando hai creato la cassaforte, poi scegli una nuova password.</p>
+        <div class="field"><label for="recCode" class="req">Codice di recupero</label><input type="text" id="recCode" class="mono" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"></div>
+        <div class="field"><label for="recPw1" class="req">Nuova password</label><input type="password" id="recPw1" autocomplete="new-password"></div>
+        <div class="field"><label for="recPw2" class="req">Ripeti la nuova password</label><input type="password" id="recPw2" autocomplete="new-password"></div>
+        <span class="error-text" id="recErr" role="alert"></span>
+        <div class="start-actions"><button class="btn primary" type="submit" id="btnRecover">Reimposta e apri</button></div>
+        <div class="start-links"><button type="button" class="linkbtn" id="btnRecBack">Torna indietro</button></div>
+      </form>
+
+      <div id="pCode" class="panel hidden">
+        <h2>Codice di recupero</h2>
+        <p>Se dimentichi la password, questo codice è l'unico modo per rientrare. Scrivilo su carta e tienilo in un posto sicuro, lontano dal computer. Non lo vedrai più.</p>
+        <div class="rcode" id="codeBox"></div>
+        <button class="btn" type="button" id="btnCodeCopy">Copia il codice</button>
+        <label class="check-row" for="codeOk"><input type="checkbox" id="codeOk"><span>Ho trascritto il codice in un posto sicuro.</span></label>
+        <div class="start-actions"><button class="btn primary" type="button" id="btnCodeGo" disabled>Entra nella cassaforte</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div id="app" class="hidden">
+  <header class="top">
+    <div class="logo">om</div>
+    <div>
+      <div class="top-title">Omnia</div>
+      <div class="top-sub" id="topSub"></div>
+    </div>
+    <div class="top-spacer"></div>
+    <input type="search" id="q" placeholder="Cerca… (Ctrl+F)" aria-label="Cerca in tutta la cassaforte" autocomplete="off">
+    <span class="dirty-dot hidden" id="dirtyDot">● modifiche non salvate</span>
+    <button class="btn" id="btnTheme" type="button" title="Cambia tema" aria-label="Cambia tema">Tema: automatico</button>
+    <button class="btn" id="btnLock" type="button" title="Chiudi la cassaforte">Blocca</button>
+    <button class="btn icon" id="btnSettings" type="button" title="Impostazioni" aria-label="Impostazioni">⚙</button>
+  </header>
+
+  <div class="cols">
+    <nav class="col col-tree" aria-label="Contenitori e cassetti">
+      <div class="col-head"><h2>Cassettiera</h2><div class="head-acts" id="treeActs"></div></div>
+      <div class="tree" id="tree"></div>
+    </nav>
+    <div class="col col-list">
+      <div class="col-head"><h2 id="listTitle">Oggetti</h2><div class="head-acts" id="listActs"></div></div>
+      <div id="list"></div>
+    </div>
+    <main class="col" id="editorCol">
+      <div class="editor" id="editor"></div>
+    </main>
+  </div>
+
+  <footer class="status">
+    <span id="statusLeft">Pronto.</span>
+    <span id="statusRight">Ctrl+S salva · Ctrl+F cerca</span>
+  </footer>
+</div>
+
+<dialog id="dlgMsg"><h3 id="msgTitle"></h3><div id="msgBody"></div><div class="dlg-actions" id="msgActions"></div></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   Funzioni di base (guida NgLab, sezione 6)
+   ===================================================================== */
+const $ = (sel, root = document) => root.querySelector(sel);
+
+function h(tag, props = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'text') el.textContent = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'value') el.value = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat()) {
+    if (kid === null || kid === undefined || kid === false) continue;
+    el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+
+function toast(msg, err = false) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'show' + (err ? ' err' : '');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { t.className = ''; }, err ? 6000 : Math.max(2800, msg.length * 60));
+}
+
+function status(msg) { $('#statusLeft').textContent = msg; }
+
+/** Finestra con pulsanti. Un pulsante con check() resta aperto finché check() non restituisce true. */
+function dialogo(titolo, corpo, bottoni = [{ label: 'OK', value: true, primary: true }]) {
+  return new Promise(resolve => {
+    const dlg = $('#dlgMsg');
+    if (dlg.open) { if (dlg._annulla) dlg._annulla(); dlg.close(); }
+    const valAnnulla = (bottoni.find(b => b.cancel) || {}).value;
+    dlg._annulla = () => resolve(valAnnulla);
+    $('#msgTitle').textContent = titolo;
+    $('#msgBody').replaceChildren(typeof corpo === 'string' ? h('p', { text: corpo }) : corpo);
+    $('#msgActions').replaceChildren(...bottoni.map(b => h('button', {
+      type: 'button',
+      class: 'btn' + (b.primary ? ' primary' : '') + (b.danger ? ' danger' : ''), text: b.label,
+      onclick: () => { if (b.check && !b.check()) return; dlg.close(); resolve(b.value); },
+    })));
+    /* l'evento "close" arriva un attimo dopo la chiusura: se nel frattempo si è già
+       aperta un'altra finestra (dlg.open), quell'evento non riguarda questa */
+    dlg.onclose = () => { if (!dlg.open) resolve(valAnnulla); };
+    dlg.onkeydown = e => {
+      if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') {
+        e.preventDefault();
+        const p = $('#msgActions .primary'); if (p) p.click();
+      }
+    };
+    dlg.returnValue = '';
+    dlg.showModal();
+  });
+}
+const conferma = (titolo, testo, si = 'Sì', no = 'Annulla', danger = false) =>
+  dialogo(titolo, testo, [{ label: no, value: false, cancel: true }, { label: si, value: true, primary: !danger, danger }]);
+
+const KEY = 'omnia:';
+const store = {
+  get(k) { try { return localStorage.getItem(KEY + k); } catch (e) { return null; } },
+  set(k, v) { try { v == null ? localStorage.removeItem(KEY + k) : localStorage.setItem(KEY + k, v); } catch (e) { /* non indispensabile */ } },
+};
+
+/* ---- pulsante Tema (sezione 10) ---- */
+const TEMI = [['auto', 'automatico'], ['light', 'chiaro'], ['dark', 'scuro']];
+function applyTheme(t) {
+  if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+  else delete document.documentElement.dataset.theme;
+  $('#btnTheme').textContent = 'Tema: ' + (TEMI.find(x => x[0] === t) || TEMI[0])[1];
+}
+let tema = store.get('tema') || 'auto';
+applyTheme(tema);
+$('#btnTheme').addEventListener('click', () => {
+  tema = TEMI[(TEMI.findIndex(x => x[0] === tema) + 1) % TEMI.length][0];
+  store.set('tema', tema === 'auto' ? null : tema);
+  applyTheme(tema);
+  toast('Tema ' + TEMI.find(x => x[0] === tema)[1] + (tema === 'auto' ? ': segue le impostazioni del computer' : ''));
+});
+
+/* =====================================================================
+   Utilità
+   ===================================================================== */
+const enc = new TextEncoder(), dec = new TextDecoder();
+function b64(buf) {
+  const b = new Uint8Array(buf); let s = '';
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const rnd = n => crypto.getRandomValues(new Uint8Array(n));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Array.from(rnd(16), x => x.toString(16).padStart(2, '0')).join(''));
+function randInt(n) {
+  const lim = Math.floor(0x100000000 / n) * n;
+  for (;;) { const x = crypto.getRandomValues(new Uint32Array(1))[0]; if (x < lim) return x % n; }
+}
+const hhmm = (d = new Date()) => d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+const dataIt = iso => iso ? iso.split('-').reverse().join('/') : '';
+function giorniA(iso) {
+  if (!iso) return null;
+  const [y, m, d] = iso.split('-').map(Number);
+  const oggi = new Date(); oggi.setHours(0, 0, 0, 0);
+  return Math.round((new Date(y, m - 1, d) - oggi) / 86400000);
+}
+function host(url) {
+  try { return new URL(/^[a-z][a-z0-9+.-]*:/i.test(url) ? url : 'https://' + url).hostname; } catch (e) { return ''; }
+}
+
+/* =====================================================================
+   Crittografia
+   - una chiave dei dati (DEK) casuale cifra tutto il contenuto;
+   - la DEK è salvata due volte, chiusa con la password e con il codice di recupero;
+   - la password non è salvata da nessuna parte.
+   ===================================================================== */
+const ITER = 600000;
+async function kek(secret, salt, iter) {
+  const base = await crypto.subtle.importKey('raw', enc.encode(secret), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, base,
+    { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function aesEnc(key, bytes) {
+  const iv = rnd(12);
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes);
+  return { iv: b64(iv), ct: b64(ct) };
+}
+async function aesDec(key, o) {
+  return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(o.iv) }, key, unb64(o.ct)));
+}
+async function wrapDek(dek, secret) {
+  const salt = rnd(16);
+  const k = await kek(secret, salt, ITER);
+  const raw = await crypto.subtle.exportKey('raw', dek);
+  return { salt: b64(salt), iter: ITER, ...(await aesEnc(k, raw)) };
+}
+async function unwrapDek(w, secret) {
+  const k = await kek(secret, unb64(w.salt), w.iter);
+  const raw = await aesDec(k, w);
+  return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, true, ['encrypt', 'decrypt']);
+}
+const newDek = () => crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+
+/* codice di recupero: 24 caratteri (120 bit), senza lettere che si confondono */
+const ALFA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function nuovoCodice() {
+  const b = rnd(24); let s = '';
+  for (let i = 0; i < 24; i++) s += ALFA[b[i] & 31];
+  return s.match(/.{4}/g).join('-');
+}
+const normCodice = c => c.toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+/* generatore di password */
+const SET = { min: 'abcdefghijkmnopqrstuvwxyz', mai: 'ABCDEFGHJKLMNPQRSTUVWXYZ', num: '23456789', sim: '!@#$%&*?-_=+' };
+function generaPassword(len, o) {
+  const sets = [SET.min]; if (o.mai) sets.push(SET.mai); if (o.num) sets.push(SET.num); if (o.sim) sets.push(SET.sim);
+  const pool = sets.join('');
+  const out = sets.map(s => s[randInt(s.length)]);
+  while (out.length < len) out.push(pool[randInt(pool.length)]);
+  for (let i = out.length - 1; i > 0; i--) { const j = randInt(i + 1); [out[i], out[j]] = [out[j], out[i]]; }
+  return out.join('');
+}
+
+/* =====================================================================
+   File della cassaforte (File System Access API di Chrome/Edge)
+   ===================================================================== */
+const FS_OK = 'showDirectoryPicker' in window;
+const FILE_NAME = 'omnia.vault';
+const BACKUP_DIR = 'backup', BACKUP_KEEP = 3, BACKUP_EVERY = 10 * 60 * 1000;
+let dir = null;        // cartella scelta
+let lastMod = 0;       // data di modifica del file quando l'abbiamo letto/scritto
+let lastBackup = 0;
+
+function idb(mode, fn) {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('omnia', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onerror = () => rej(r.error);
+    r.onsuccess = () => {
+      const db = r.result;
+      try {
+        const tx = db.transaction('kv', mode), q = fn(tx.objectStore('kv'));
+        tx.oncomplete = () => { res(q && q.result); db.close(); };
+        tx.onerror = () => { rej(tx.error); db.close(); };
+      } catch (e) { db.close(); rej(e); }
+    };
+  });
+}
+const idbGet = k => idb('readonly', s => s.get(k)).catch(() => null);
+const idbSet = (k, v) => idb('readwrite', s => s.put(v, k)).catch(() => null);
+const idbDel = k => idb('readwrite', s => s.delete(k)).catch(() => null);
+
+async function ensurePerm(handle) {
+  const o = { mode: 'readwrite' };
+  if (!handle.queryPermission || (await handle.queryPermission(o)) === 'granted') return true;
+  return (await handle.requestPermission(o)) === 'granted';
+}
+async function readVaultFile() {
+  try {
+    const fh = await dir.getFileHandle(FILE_NAME);
+    const f = await fh.getFile();
+    return { text: await f.text(), mod: f.lastModified };
+  } catch (e) {
+    if (e.name === 'NotFoundError') return null;
+    throw new Error('Non riesco a leggere la cartella (' + e.message + ').');
+  }
+}
+function parseFile(text) {
+  let o; try { o = JSON.parse(text); } catch (e) { o = null; }
+  if (!o || o.app !== 'omnia' || !o.pw || !o.rc || !o.data) throw new Error('Il file ' + FILE_NAME + ' non sembra una cassaforte di Omnia.');
+  return o;
+}
+function stamp() {
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
+async function backup(text) {
+  const bd = await dir.getDirectoryHandle(BACKUP_DIR, { create: true });
+  const fh = await bd.getFileHandle(`omnia-${stamp()}.vault`, { create: true });
+  const w = await fh.createWritable(); await w.write(text); await w.close();
+  lastBackup = Date.now();
+  const nomi = [];
+  for await (const [n, hd] of bd.entries()) if (hd.kind === 'file' && /^omnia-.*\.vault$/.test(n)) nomi.push(n);
+  nomi.sort();
+  while (nomi.length > BACKUP_KEEP) await bd.removeEntry(nomi.shift());
+}
+/** Scrive il file. Se nel frattempo qualcun altro l'ha cambiato, chiede cosa fare. */
+async function writeVaultFile(text) {
+  const fh = await dir.getFileHandle(FILE_NAME, { create: true });
+  const cur = await fh.getFile();
+  let forza = false;
+  if (lastMod && cur.size && cur.lastModified !== lastMod) {
+    const r = await dialogo('Il file è cambiato',
+      'La cassaforte è stata modificata da un altro computer o programma dopo che l\'hai aperta. Se sovrascrivi, quelle modifiche si perdono (ne resta comunque una copia nella cartella backup).',
+      [{ label: 'Annulla', value: 'no', cancel: true }, { label: 'Ricarica dal file', value: 'reload' }, { label: 'Sovrascrivi', value: 'over', danger: true }]);
+    if (r === 'reload') { await ricaricaDalFile(true); return 'reloaded'; }
+    if (r !== 'over') throw new Error('Salvataggio annullato.');
+    forza = true;
+  }
+  if (cur.size && (forza || Date.now() - lastBackup > BACKUP_EVERY)) {
+    try { await backup(await cur.text()); } catch (e) { toast('Non riesco a fare la copia di sicurezza: ' + e.message, true); }
+  }
+  const w = await fh.createWritable(); await w.write(text); await w.close();
+  lastMod = (await fh.getFile()).lastModified;
+  return 'ok';
+}
+
+/* =====================================================================
+   Stato
+   ===================================================================== */
+let head = null;   // parte in chiaro del file: sale, chiavi chiuse, suggerimento
+let DEK = null;    // chiave dei dati (solo in memoria, solo a cassaforte aperta)
+let V = null;      // contenuto decifrato
+const sel = { sid: null, iid: null };
+const collapsed = new Set();
+let draft = null, isNew = false, dirty = false;
+let query = '';
+
+const TIPI = { cred: 'Credenziale', link: 'Link', note: 'Nota' };
+function vuota() { return { containers: [], settings: { lock: 5, clip: 30 } }; }
+function normalizza(v) {
+  v = v && typeof v === 'object' ? v : vuota();
+  if (!Array.isArray(v.containers)) v.containers = [];
+  v.settings = Object.assign({ lock: 5, clip: 30 }, v.settings || {});
+  for (const c of v.containers) { c.shelves = c.shelves || []; for (const s of c.shelves) s.items = s.items || []; }
+  return v;
+}
+async function buildFile() {
+  const data = await aesEnc(DEK, enc.encode(JSON.stringify(V)));
+  return JSON.stringify({ app: 'omnia', v: 1, hint: head.hint || '', pw: head.pw, rc: head.rc, data }, null, 1);
+}
+function findShelf(sid) {
+  for (const c of V.containers) for (const s of c.shelves) if (s.id === sid) return { c, s };
+  return null;
+}
+function findItem(iid) {
+  for (const c of V.containers) for (const s of c.shelves) {
+    const idx = s.items.findIndex(i => i.id === iid);
+    if (idx >= 0) return { c, s, i: s.items[idx], idx };
+  }
+  return null;
+}
+const allShelves = () => V.containers.flatMap(c => c.shelves.map(s => ({ c, s })));
+const isOpen = () => !!V;
+
+/* =====================================================================
+   Salvataggio
+   ===================================================================== */
+let saveChain = Promise.resolve(), queued = false, pending = false;
+function persist() {
+  pending = true;
+  status('Salvo…');
+  if (queued) return saveChain;
+  queued = true;
+  saveChain = saveChain.then(async () => {
+    queued = false;
+    if (!isOpen()) return;
+    try {
+      const r = await writeVaultFile(await buildFile());
+      pending = false;
+      if (r === 'ok') status('Salvato alle ' + hhmm());
+    } catch (e) {
+      status('Non salvato');
+      toast('Non sono riuscito a salvare: ' + e.message + ' Controlla la cartella e premi Ctrl+S per riprovare.', true);
+    }
+  });
+  return saveChain;
+}
+async function ricaricaDalFile(avvisa) {
+  const f = await readVaultFile();
+  if (!f) return;
+  const nh = parseFile(f.text);
+  try {
+    V = normalizza(JSON.parse(dec.decode(await aesDec(DEK, nh.data))));
+  } catch (e) {
+    await blocca(false);
+    toast('La cassaforte è stata cambiata altrove con un\'altra chiave: aprila di nuovo.', true);
+    return;
+  }
+  head = nh; lastMod = f.mod; pending = false;
+  if (sel.iid && !findItem(sel.iid)) { sel.iid = null; draft = null; setDirty(false); }
+  if (sel.sid && !findShelf(sel.sid)) sel.sid = null;
+  if (draft && !isNew && !dirty) draft = structuredClone(findItem(draft.id).i);
+  renderAll();
+  status('Aggiornato dal file alle ' + hhmm());
+  if (avvisa) toast('Ho ricaricato la cassaforte dal file.');
+}
+
+/* =====================================================================
+   Schermata iniziale
+   ===================================================================== */
+const PANNELLI = ['pNoFs', 'pChoose', 'pOpen', 'pCreate', 'pRecover', 'pCode'];
+function showPanel(id) {
+  for (const p of PANNELLI) $('#' + p).classList.toggle('hidden', p !== id);
+  for (const e of ['#openErr', '#createErr', '#recErr']) $(e).textContent = '';
+  const first = $('#' + id + ' input');
+  if (first) setTimeout(() => first.focus(), 0);
+}
+function mostraSuggerimento() {
+  const s = store.get('hint');
+  $('#openHint').textContent = s ? 'Suggerimento: ' + s : '';
+  $('#openHint').classList.toggle('hidden', !s);
+}
+function occupato(btn, testo) {
+  if (testo) { btn.dataset.t = btn.textContent; btn.textContent = testo; btn.disabled = true; }
+  else { btn.textContent = btn.dataset.t || btn.textContent; btn.disabled = false; }
+}
+function nomeCartella() { $('#openDir').textContent = dir.name; $('#createDir').textContent = dir.name; }
+
+async function avvio() {
+  if (!FS_OK) return showPanel('pNoFs');
+  dir = await idbGet('dir');
+  if (dir) { nomeCartella(); mostraSuggerimento(); showPanel('pOpen'); }
+  else showPanel('pChoose');
+}
+
+async function scegliCartella() {
+  let d;
+  try { d = await window.showDirectoryPicker({ id: 'omnia', mode: 'readwrite' }); } catch (e) { return; }
+  dir = d; await idbSet('dir', d); nomeCartella();
+  try {
+    const f = await readVaultFile();
+    if (f) { head = parseFile(f.text); store.set('hint', head.hint || null); mostraSuggerimento(); showPanel('pOpen'); }
+    else showPanel('pCreate');
+  } catch (e) { toast(e.message, true); }
+}
+
+$('#btnChoose').addEventListener('click', scegliCartella);
+$('#btnOtherDir').addEventListener('click', scegliCartella);
+$('#btnCreateOther').addEventListener('click', scegliCartella);
+$('#btnForgot').addEventListener('click', () => showPanel('pRecover'));
+$('#btnRecBack').addEventListener('click', () => showPanel('pOpen'));
+
+$('#pOpen').addEventListener('submit', async e => {
+  e.preventDefault();
+  const err = $('#openErr'), btn = $('#btnOpen'), pw = $('#openPw').value;
+  err.textContent = '';
+  if (!pw) { err.textContent = 'Scrivi la password.'; return; }
+  occupato(btn, 'Apro…');
+  try {
+    if (!(await ensurePerm(dir))) throw new Error('Senza il permesso sulla cartella non posso aprire la cassaforte.');
+    const f = await readVaultFile();
+    if (!f) { showPanel('pCreate'); toast('In questa cartella non c\'è ancora una cassaforte: creane una.'); return; }
+    head = parseFile(f.text); lastMod = f.mod;
+    store.set('hint', head.hint || null); mostraSuggerimento();
+    let k;
+    try { k = await unwrapDek(head.pw, pw); } catch (x) { err.textContent = 'Password sbagliata.'; $('#openPw').select(); return; }
+    V = normalizza(JSON.parse(dec.decode(await aesDec(k, head.data))));
+    DEK = k;
+    $('#openPw').value = '';
+    entra();
+  } catch (x) { err.textContent = x.message; }
+  finally { occupato(btn); }
+});
+
+$('#pCreate').addEventListener('submit', async e => {
+  e.preventDefault();
+  const err = $('#createErr'), btn = $('#btnCreate');
+  const p1 = $('#newPw1').value, p2 = $('#newPw2').value, hint = $('#newHint').value.trim();
+  err.textContent = '';
+  if (p1.length < 8) { err.textContent = 'La password deve avere almeno 8 caratteri.'; return; }
+  if (p1 !== p2) { err.textContent = 'Le due password non sono uguali.'; return; }
+  if (hint && hint.toLowerCase().includes(p1.toLowerCase())) { err.textContent = 'Il suggerimento non deve contenere la password.'; return; }
+  occupato(btn, 'Creo…');
+  try {
+    if (!(await ensurePerm(dir))) throw new Error('Senza il permesso sulla cartella non posso creare la cassaforte.');
+    if (await readVaultFile()) throw new Error('In questa cartella c\'è già una cassaforte: aprila.');
+    const dek = await newDek(), code = nuovoCodice();
+    head = { hint, pw: await wrapDek(dek, p1), rc: await wrapDek(dek, normCodice(code)) };
+    DEK = dek; V = vuota(); lastMod = 0;
+    await writeVaultFile(await buildFile());
+    store.set('hint', hint || null);
+    $('#newPw1').value = $('#newPw2').value = $('#newHint').value = '';
+    $('#codeBox').textContent = code;
+    $('#codeOk').checked = false; $('#btnCodeGo').disabled = true;
+    showPanel('pCode');
+  } catch (x) { DEK = null; V = null; err.textContent = x.message; }
+  finally { occupato(btn); }
+});
+$('#btnCodeCopy').addEventListener('click', () => copia($('#codeBox').textContent, true));
+$('#codeOk').addEventListener('change', e => { $('#btnCodeGo').disabled = !e.target.checked; });
+$('#btnCodeGo').addEventListener('click', () => { $('#codeBox').textContent = ''; entra(); toast('Cassaforte creata ✓'); });
+
+$('#pRecover').addEventListener('submit', async e => {
+  e.preventDefault();
+  const err = $('#recErr'), btn = $('#btnRecover');
+  const code = normCodice($('#recCode').value), p1 = $('#recPw1').value, p2 = $('#recPw2').value;
+  err.textContent = '';
+  if (code.length !== 24) { err.textContent = 'Il codice ha 24 caratteri (trattini esclusi).'; return; }
+  if (p1.length < 8) { err.textContent = 'La nuova password deve avere almeno 8 caratteri.'; return; }
+  if (p1 !== p2) { err.textContent = 'Le due password non sono uguali.'; return; }
+  occupato(btn, 'Controllo…');
+  try {
+    if (!(await ensurePerm(dir))) throw new Error('Senza il permesso sulla cartella non posso aprire la cassaforte.');
+    const f = await readVaultFile();
+    if (!f) throw new Error('In questa cartella non c\'è una cassaforte.');
+    head = parseFile(f.text); lastMod = f.mod;
+    let k;
+    try { k = await unwrapDek(head.rc, code); } catch (x) { err.textContent = 'Codice di recupero sbagliato.'; return; }
+    V = normalizza(JSON.parse(dec.decode(await aesDec(k, head.data))));
+    DEK = k;
+    head.pw = await wrapDek(k, p1);
+    await writeVaultFile(await buildFile());
+    $('#recCode').value = $('#recPw1').value = $('#recPw2').value = '';
+    entra();
+    toast('Password reimpostata ✓ Il codice di recupero resta valido.');
+  } catch (x) { err.textContent = x.message; }
+  finally { occupato(btn); }
+});
+
+/* =====================================================================
+   Apertura e blocco
+   ===================================================================== */
+let lastAct = Date.now();
+function entra() {
+  $('#start').classList.add('hidden');
+  $('#app').classList.remove('hidden');
+  $('#topSub').textContent = 'cartella: ' + dir.name;
+  sel.sid = null; sel.iid = null; draft = null; isNew = false; setDirty(false);
+  query = ''; $('#q').value = '';
+  const ss = allShelves(); if (ss.length) sel.sid = ss[0].s.id;
+  renderAll();
+  lastAct = Date.now();
+  aggiornaPiede();
+  status('Aperta alle ' + hhmm());
+  window.scrollTo(0, 0);
+  controllaScadenze();
+}
+async function blocca(salvaPrima = true) {
+  if (!isOpen()) return;
+  if (salvaPrima && dirty && draft) await salvaEditor(true);
+  if (salvaPrima) await saveChain;
+  svuotaAppunti();
+  pickMode = null; picked.clear();
+  V = null; DEK = null; draft = null; isNew = false; setDirty(false);
+  sel.sid = sel.iid = null; query = '';
+  $('#tree').replaceChildren(); $('#list').replaceChildren(); $('#editor').replaceChildren();
+  $('#q').value = '';
+  const dlg = $('#dlgMsg'); if (dlg.open) dlg.close();
+  $('#app').classList.add('hidden');
+  $('#start').classList.remove('hidden');
+  mostraSuggerimento();
+  showPanel(dir ? 'pOpen' : 'pChoose');
+}
+$('#btnLock').addEventListener('click', () => blocca(true));
+
+for (const ev of ['mousemove', 'mousedown', 'keydown', 'wheel', 'touchstart']) {
+  window.addEventListener(ev, () => { lastAct = Date.now(); }, { passive: true });
+}
+setInterval(async () => {
+  if (isOpen() && Date.now() - lastAct > V.settings.lock * 60000) {
+    await blocca(true);
+    toast('Cassaforte bloccata per inattività.');
+  }
+}, 10000);
+
+window.addEventListener('focus', async () => {
+  if (clipPending) svuotaAppunti();
+  if (!isOpen() || dirty || pending || !dir) return;
+  try {
+    const fh = await dir.getFileHandle(FILE_NAME);
+    const f = await fh.getFile();
+    if (lastMod && f.lastModified !== lastMod) await ricaricaDalFile(true);
+  } catch (e) { /* cartella momentaneamente non raggiungibile */ }
+});
+window.addEventListener('beforeunload', e => {
+  if (isOpen() && (dirty || pending)) { e.preventDefault(); e.returnValue = ''; }
+});
+
+function controllaScadenze() {
+  const voci = [];
+  for (const { c, s } of allShelves()) for (const i of s.items) {
+    const g = giorniA(i.expiry);
+    if (g !== null && g <= 30) voci.push({ g, t: `${i.title} — ${g < 0 ? 'scaduto il' : g === 0 ? 'scade oggi,' : 'scade fra ' + g + ' gg, il'} ${dataIt(i.expiry)} (${c.name} › ${s.name})` });
+  }
+  if (!voci.length) return;
+  voci.sort((a, b) => a.g - b.g);
+  dialogo('Scadenze', h('div', {}, h('p', { text: 'Questi oggetti sono scaduti o scadono entro 30 giorni:' }),
+    h('ul', { class: 'dlg-list' }, voci.map(v => h('li', { text: v.t })))));
+}
+
+/* =====================================================================
+   Appunti: le password copiate vengono tolte dopo qualche secondo
+   ===================================================================== */
+let clipTimer = null, clipPending = false;
+async function copia(testo, segreto) {
+  if (!testo) { toast('Non c\'è niente da copiare.'); return; }
+  try { await navigator.clipboard.writeText(testo); }
+  catch (e) {
+    const t = h('textarea', { value: testo }); document.body.append(t); t.select();
+    const ok = document.execCommand('copy'); t.remove();
+    if (!ok) { toast('Non riesco a copiare negli appunti.', true); return; }
+  }
+  clearTimeout(clipTimer);
+  if (segreto) {
+    const sec = (V && V.settings.clip) || 30;
+    clipPending = true;
+    clipTimer = setTimeout(svuotaAppunti, sec * 1000);
+    toast(`Copiato. Lo tolgo dagli appunti fra ${sec} secondi.`);
+  } else toast('Copiato.');
+}
+async function svuotaAppunti() {
+  if (!clipPending) return;
+  clearTimeout(clipTimer);
+  try { await navigator.clipboard.writeText(''); clipPending = false; } catch (e) { /* riprovo quando la finestra torna attiva */ }
+}
+
+/* =====================================================================
+   Disegno: albero, elenco, editor
+   ===================================================================== */
+function renderAll() { renderTree(); renderList(); renderEditor(); }
+
+function contaScaduti(items) { return items.some(i => { const g = giorniA(i.expiry); return g !== null && g < 0; }); }
+
+/* ---- selezione multipla: compare solo dopo aver premuto ☑ nell'intestazione ---- */
+let pickMode = null;          // null, 'tree' (contenitori e cassetti) o 'list' (oggetti)
+const picked = new Set();
+const pl = (n, uno, tanti) => n + ' ' + (n === 1 ? uno : tanti);
+function entraSelezione(m) { pickMode = m; picked.clear(); renderTree(); renderList(); }
+function esciSelezione() { pickMode = null; picked.clear(); if (isOpen()) { renderTree(); renderList(); } }
+function togglePick(id) {
+  const foc = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.pick : null;
+  picked.has(id) ? picked.delete(id) : picked.add(id);
+  renderTree(); renderList();
+  if (foc) { const e = document.querySelector(`[data-pick="${foc}"]`); if (e) e.focus(); }
+}
+function casella(id, nome, { checked = picked.has(id), disabled = false } = {}) {
+  return h('input', { type: 'checkbox', class: 'pick', 'data-pick': id, 'aria-label': 'Seleziona ' + nome, checked, disabled,
+    onchange: () => togglePick(id) });
+}
+function oggettiVisibili() {
+  if (query) {
+    const r = [];
+    for (const { c, s } of allShelves()) for (const i of s.items) if (testoRicerca(i, c, s).includes(query)) r.push(i);
+    return r;
+  }
+  const fs = sel.sid && findShelf(sel.sid);
+  return fs ? fs.s.items : [];
+}
+function renderHeads() {
+  const n = picked.size;
+  const elimina = h('button', { type: 'button', class: 'btn small danger', text: 'Elimina (' + n + ')', disabled: n === 0, onclick: eliminaSelezionati });
+  const fine = h('button', { type: 'button', class: 'btn small', text: 'Fine', title: 'Esci dalla selezione (Esc)', onclick: esciSelezione });
+  const icona = (m, titolo) => h('button', { type: 'button', class: 'btn small icon', text: '☑︎', title: titolo, 'aria-label': titolo, onclick: () => entraSelezione(m) });
+  $('#treeActs').replaceChildren(...(pickMode === 'tree' ? [elimina, fine] : [
+    h('button', { type: 'button', class: 'btn small', text: '+ Contenitore', onclick: nuovoContenitore }),
+    V.containers.length ? icona('tree', 'Seleziona più contenitori o cassetti') : null].filter(Boolean)));
+  const fs = sel.sid && findShelf(sel.sid);
+  $('#listActs').replaceChildren(...(pickMode === 'list' ? [elimina.cloneNode(true), fine.cloneNode(true)] : [
+    h('button', { type: 'button', class: 'btn small', text: '+ Nuovo', disabled: !fs, onclick: nuovoOggetto }),
+    oggettiVisibili().length ? icona('list', 'Seleziona più oggetti') : null].filter(Boolean)));
+  if (pickMode === 'list') {
+    const [e, f] = $('#listActs').children;
+    e.addEventListener('click', eliminaSelezionati); f.addEventListener('click', esciSelezione);
+  }
+}
+async function eliminaSelezionati() {
+  if (!picked.size) return;
+  if (pickMode === 'tree') {
+    const conts = V.containers.filter(c => picked.has(c.id));
+    const shelves = allShelves().filter(({ c, s }) => picked.has(s.id) && !picked.has(c.id));
+    const nCass = conts.reduce((a, c) => a + c.shelves.length, 0);
+    const nOgg = conts.reduce((a, c) => a + c.shelves.reduce((b, s) => b + s.items.length, 0), 0) + shelves.reduce((a, x) => a + x.s.items.length, 0);
+    const parti = [];
+    if (conts.length) parti.push(pl(conts.length, 'contenitore', 'contenitori') + (nCass ? ' (con ' + pl(nCass, 'cassetto', 'cassetti') + ')' : ''));
+    if (shelves.length) parti.push(pl(shelves.length, 'cassetto', 'cassetti'));
+    const testo = `Vuoi eliminare ${parti.join(' e ')}${nOgg ? ', con dentro ' + pl(nOgg, 'oggetto', 'oggetti') + ' in tutto' : ''}? Non si può annullare.`;
+    if (!(await conferma('Eliminare?', testo, 'Elimina', 'Annulla', true))) return;
+    const via = new Set([...conts.flatMap(c => c.shelves.map(s => s.id)), ...shelves.map(x => x.s.id)]);
+    const viaItem = new Set([...via].flatMap(sid => findShelf(sid).s.items.map(i => i.id)));
+    if (via.has(sel.sid)) { sel.sid = null; }
+    if ((draft && viaItem.has(draft.id)) || (draft && isNew && via.has(draft._sid))) { draft = null; sel.iid = null; isNew = false; setDirty(false); }
+    V.containers = V.containers.filter(c => !picked.has(c.id));
+    for (const c of V.containers) c.shelves = c.shelves.filter(s => !via.has(s.id));
+    toast('Eliminati: ' + parti.join(' e ') + '.');
+  } else {
+    const ids = [...picked];
+    if (!(await conferma('Eliminare?', `Vuoi eliminare ${pl(ids.length, 'oggetto', 'oggetti')}? Non si può annullare.`, 'Elimina', 'Annulla', true))) return;
+    for (const id of ids) { const f = findItem(id); if (f) f.s.items.splice(f.idx, 1); }
+    if (draft && picked.has(draft.id)) { draft = null; sel.iid = null; isNew = false; setDirty(false); }
+    toast('Eliminati ' + pl(ids.length, 'oggetto', 'oggetti') + '.');
+  }
+  pickMode = null; picked.clear();
+  renderAll(); persist();
+}
+
+function renderTree() {
+  const t = $('#tree');
+  renderHeads();
+  if (!V.containers.length) {
+    t.replaceChildren(h('p', { class: 'empty', text: 'Ancora nessun contenitore. Usa "+ Contenitore".' }));
+    return;
+  }
+  const scelta = pickMode === 'tree';
+  const out = [];
+  if (scelta) out.push(h('p', { class: 'pick-hint', text: 'Spunta quello che vuoi eliminare.' }));
+  for (const c of V.containers) {
+    const chiuso = collapsed.has(c.id) && !scelta;
+    const n = c.shelves.reduce((a, s) => a + s.items.length, 0);
+    const cPick = picked.has(c.id);
+    out.push(h('div', { class: 'el-row cont' },
+      scelta ? casella(c.id, c.name) : null,
+      h('button', { type: 'button', class: 'nav-item' + (scelta && cPick ? ' active' : ''), 'aria-expanded': scelta ? null : String(!chiuso), title: c.name,
+        onclick: () => { if (scelta) return togglePick(c.id); chiuso ? collapsed.delete(c.id) : collapsed.add(c.id); renderTree(); } },
+        h('span', { class: 'caret', 'aria-hidden': 'true', text: chiuso ? '▸' : '▾' }),
+        h('span', { class: 'el-title', text: c.name }),
+        h('span', { class: 'badge', text: n })),
+      scelta ? null : h('button', { type: 'button', class: 'btn icon', 'aria-label': 'Azioni per ' + c.name, title: 'Rinomina, sposta, elimina…', text: '⋯', onclick: () => menuContenitore(c) })));
+    if (chiuso) continue;
+    for (const s of c.shelves) {
+      const att = scelta ? (cPick || picked.has(s.id)) : (sel.sid === s.id && !query);
+      out.push(h('div', { class: 'el-row sub' },
+        scelta ? casella(s.id, s.name, { checked: cPick || picked.has(s.id), disabled: cPick }) : null,
+        h('button', { type: 'button', class: 'nav-item' + (att ? ' active' : ''), 'aria-current': !scelta && att ? 'true' : null, title: c.name + ' › ' + s.name,
+          onclick: () => { if (scelta) { if (!cPick) togglePick(s.id); return; } scegliCassetto(s.id); } },
+          h('span', { class: 'el-title', text: s.name }),
+          h('span', { class: 'badge' + (contaScaduti(s.items) ? ' warn' : ''), title: contaScaduti(s.items) ? 'Contiene oggetti scaduti' : null, text: s.items.length })),
+        scelta ? null : h('button', { type: 'button', class: 'btn icon', 'aria-label': 'Azioni per ' + s.name, title: 'Rinomina, sposta, elimina…', text: '⋯', onclick: () => menuCassetto(c, s) })));
+    }
+    if (!c.shelves.length) out.push(h('p', { class: 'empty', text: 'Nessun cassetto.' }));
+    if (!scelta) out.push(h('div', { class: 'add-shelf' }, h('button', { type: 'button', class: 'btn small', text: '+ Cassetto', onclick: () => nuovoCassetto(c) })));
+  }
+  t.replaceChildren(...out);
+}
+
+function evidenzia(testo, q) {
+  if (!q) return [testo];
+  const out = [], lo = testo.toLowerCase(); let i = 0, j;
+  while ((j = lo.indexOf(q, i)) >= 0) { out.push(testo.slice(i, j), h('mark', { text: testo.slice(j, j + q.length) })); i = j + q.length; }
+  out.push(testo.slice(i));
+  return out;
+}
+function dettaglio(i) {
+  if (i.type === 'cred') return i.username || host(i.url) || '';
+  if (i.type === 'link') return host(i.url) || i.url || '';
+  return (i.text || '').split('\n').find(r => r.trim()) || '';
+}
+function badgeScadenza(i) {
+  const g = giorniA(i.expiry);
+  if (g === null) return null;
+  if (g < 0) return h('span', { class: 'badge warn', text: 'scaduto' });
+  if (g <= 30) return h('span', { class: 'badge hi', text: g === 0 ? 'scade oggi' : 'fra ' + g + ' gg' });
+  return null;
+}
+function rigaOggetto(i, s, conPercorso, idx) {
+  const scelta = pickMode === 'list';
+  const att = scelta ? picked.has(i.id) : sel.iid === i.id;
+  const sub = [TIPI[i.type].toLowerCase(), dettaglio(i)].filter(Boolean).join(' · ');
+  const row = h('div', { class: 'el-row' },
+    scelta ? casella(i.id, i.title || 'oggetto senza titolo') : null,
+    h('button', { type: 'button', class: 'nav-item' + (att ? ' active' : ''), 'aria-current': !scelta && att ? 'true' : null, title: i.title || null,
+      onclick: () => scelta ? togglePick(i.id) : scegliOggetto(i.id) },
+      h('span', { class: 'el-title' }, evidenzia(i.title || '(senza titolo)', query)),
+      h('span', { class: 'el-sub' }, conPercorso || sub, badgeScadenza(i))));
+  if (!conPercorso && !scelta) {
+    row.append(h('div', { class: 'move' },
+      h('button', { type: 'button', class: 'btn icon', 'aria-label': 'Sposta su', disabled: idx === 0, text: '↑', onclick: () => sposta(s.items, idx, -1) }),
+      h('button', { type: 'button', class: 'btn icon', 'aria-label': 'Sposta giù', disabled: idx === s.items.length - 1, text: '↓', onclick: () => sposta(s.items, idx, 1) })));
+  }
+  return row;
+}
+function testoRicerca(i, c, s) {
+  return [i.title, i.username, i.url, i.notes, i.text, c.name, s.name].filter(Boolean).join('\n').toLowerCase();
+}
+function rigaTutti() {
+  const vis = oggettiVisibili();
+  const tutti = vis.length > 0 && vis.every(i => picked.has(i.id));
+  return h('label', { class: 'check-row pick-all', for: 'pickAll' },
+    h('input', { type: 'checkbox', id: 'pickAll', checked: tutti, onchange: e => {
+      for (const i of vis) e.target.checked ? picked.add(i.id) : picked.delete(i.id);
+      renderTree(); renderList(); $('#pickAll').focus();
+    } }),
+    h('span', { text: 'Seleziona tutti' }));
+}
+function renderList() {
+  const l = $('#list');
+  renderHeads();
+  const scelta = pickMode === 'list';
+  if (query) {
+    $('#listTitle').textContent = 'Risultati';
+    const ris = [];
+    for (const { c, s } of allShelves()) for (const i of s.items) if (testoRicerca(i, c, s).includes(query)) ris.push({ c, s, i });
+    if (!ris.length) { l.replaceChildren(h('p', { class: 'empty', text: 'Nessun risultato. Prova con un\'altra parola, o premi Esc per tornare ai cassetti.' })); return; }
+    l.replaceChildren(h('div', { class: 'group-head', text: ris.length + (ris.length === 1 ? ' oggetto' : ' oggetti') }),
+      scelta ? rigaTutti() : null,
+      ...ris.map(r => rigaOggetto(r.i, r.s, `${TIPI[r.i.type].toLowerCase()} · ${r.c.name} › ${r.s.name}`)));
+    return;
+  }
+  $('#listTitle').textContent = 'Oggetti';
+  const fs = sel.sid && findShelf(sel.sid);
+  if (!fs) {
+    l.replaceChildren(h('p', { class: 'empty', text: V.containers.length ? 'Scegli un cassetto a sinistra.' : 'Crea un contenitore e un cassetto: poi qui compariranno i tuoi oggetti.' }));
+    return;
+  }
+  const { c, s } = fs;
+  const out = [h('div', { class: 'list-path', text: c.name + ' › ' + s.name })];
+  if (scelta && s.items.length) out.push(rigaTutti());
+  if (!s.items.length) out.push(h('p', { class: 'empty', text: 'Il cassetto è vuoto. Usa "+ Nuovo".' }));
+  s.items.forEach((i, idx) => out.push(rigaOggetto(i, s, null, idx)));
+  l.replaceChildren(...out);
+}
+
+function campo(id, etichetta, input, { req = false, hint = '', dopo = [], cls = '' } = {}) {
+  input.id = id;
+  return h('div', { class: 'field' + (cls ? ' ' + cls : '') },
+    h('label', { for: id, class: req ? 'req' : null, text: etichetta }),
+    dopo.length ? h('div', { class: 'row' }, input, ...dopo) : input,
+    hint ? h('span', { class: 'hint', text: hint }) : null);
+}
+function apriUrl(u) {
+  u = (u || '').trim();
+  if (!u) return;
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = 'https://' + u;
+  if (!/^https?:/i.test(u)) { toast('Apro solo indirizzi web (http o https).', true); return; }
+  window.open(u, '_blank', 'noopener,noreferrer');
+}
+
+function renderEditor() {
+  const ed = $('#editor');
+  if (!draft) {
+    ed.replaceChildren(h('p', { class: 'empty', text: 'Scegli un oggetto, oppure creane uno con "+ Nuovo".' }));
+    return;
+  }
+  const d = draft;
+  const titolo = d.title || (isNew ? 'Nuovo oggetto' : '(senza titolo)');
+  const fTitle = h('input', { type: 'text', value: d.title || '', autocomplete: 'off', maxlength: '200' });
+
+  const blocco = [campo('fTitle', 'Titolo', fTitle, { req: d.type === 'cred', hint: d.type === 'cred' ? '' : 'Se lo lasci vuoto lo ricavo dal contenuto.' })];
+
+  if (d.type === 'cred') {
+    const fUser = h('input', { type: 'text', value: d.username || '', autocomplete: 'off', spellcheck: 'false' });
+    const fPw = h('input', { type: 'password', class: 'mono', value: d.password || '', autocomplete: 'new-password', spellcheck: 'false' });
+    const eye = h('button', { type: 'button', class: 'btn', text: 'Mostra', 'aria-pressed': 'false', onclick: () => {
+      const vis = fPw.type === 'password'; fPw.type = vis ? 'text' : 'password';
+      eye.textContent = vis ? 'Nascondi' : 'Mostra'; eye.setAttribute('aria-pressed', String(vis));
+    } });
+    const fUrl = h('input', { type: 'text', value: d.url || '', autocomplete: 'off', spellcheck: 'false', placeholder: 'es. www.banca.it' });
+    blocco.push(
+      campo('fUser', 'Utente', fUser, { dopo: [h('button', { type: 'button', class: 'btn', text: 'Copia', onclick: () => copia(fUser.value, false) })] }),
+      campo('fPw', 'Password', fPw, { dopo: [eye,
+        h('button', { type: 'button', class: 'btn', text: 'Copia', onclick: () => copia(fPw.value, true) }),
+        h('button', { type: 'button', class: 'btn', text: 'Genera…', onclick: async () => {
+          const p = await dialogoGeneratore();
+          if (p) { fPw.value = p; fPw.type = 'text'; eye.textContent = 'Nascondi'; setDirty(true); }
+        } })] }),
+      campo('fUrl', 'Sito', fUrl, { dopo: [h('button', { type: 'button', class: 'btn', text: 'Apri', onclick: () => apriUrl(fUrl.value) })] }),
+      campo('fNotes', 'Note', h('textarea', { value: d.notes || '', rows: '4' })));
+  } else if (d.type === 'link') {
+    const fUrl = h('input', { type: 'text', value: d.url || '', autocomplete: 'off', spellcheck: 'false', placeholder: 'es. www.esempio.it/pagina' });
+    blocco.push(
+      campo('fUrl', 'Indirizzo', fUrl, { req: true, dopo: [
+        h('button', { type: 'button', class: 'btn', text: 'Apri', onclick: () => apriUrl(fUrl.value) }),
+        h('button', { type: 'button', class: 'btn', text: 'Copia', onclick: () => copia(fUrl.value, false) })] }),
+      campo('fNotes', 'Note', h('textarea', { value: d.notes || '', rows: '4' })));
+  } else {
+    const fText = h('textarea', { value: d.text || '', rows: '14' });
+    blocco.push(campo('fText', 'Testo', fText, { cls: 'field-note' }),
+      h('div', { class: 'row', style: 'margin-top:.5rem' }, h('button', { type: 'button', class: 'btn small', text: 'Copia il testo', onclick: () => copia(fText.value, false) })));
+  }
+
+  const fExp = h('input', { type: 'date', value: d.expiry || '' });
+  const fShelf = h('select', {}, allShelves().map(({ c, s }) => h('option', { value: s.id, text: c.name + ' › ' + s.name })));
+  fShelf.value = d._sid;
+
+  const form = h('form', { novalidate: true,
+    onsubmit: e => { e.preventDefault(); salvaEditor(); },
+    oninput: () => setDirty(true), onchange: () => setDirty(true) },
+    h('fieldset', {}, h('legend', { text: TIPI[d.type] }), blocco),
+    h('fieldset', {}, h('legend', { text: 'Posizione e scadenza' }),
+      h('div', { class: 'grid2' },
+        campo('fShelf', 'Cassetto', fShelf),
+        campo('fExp', 'Scadenza', fExp)),
+      h('span', { class: 'hint', text: 'Facoltativa. Ti avviso quando mancano 30 giorni.' })),
+    h('span', { class: 'error-text', id: 'edErr', role: 'alert' }),
+    h('div', { class: 'actions-bar' },
+      isNew ? null : h('button', { type: 'button', class: 'btn danger', text: 'Elimina', onclick: eliminaOggetto }),
+      h('span', { class: 'grow' }),
+      isNew ? h('button', { type: 'button', class: 'btn', text: 'Annulla', onclick: annullaNuovo }) : null,
+      h('button', { type: 'submit', class: 'btn primary', text: 'Salva' })));
+
+  const meta = !isNew && d.updated ? h('span', { class: 'el-sub', text: 'modificato il ' + new Date(d.updated).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) }) : null;
+  ed.replaceChildren(
+    h('div', { class: 'editor-head' },
+      h('h1', { text: titolo }),
+      h('span', { class: 'mode ' + (isNew ? 'new' : 'edit'), text: isNew ? 'NUOVO' : 'MODIFICA' }),
+      h('span', { class: 'badge', text: TIPI[d.type].toLowerCase() }), meta),
+    form);
+}
+
+function setDirty(v) { dirty = v; $('#dirtyDot').classList.toggle('hidden', !v); }
+
+/* =====================================================================
+   Azioni
+   ===================================================================== */
+async function puoiLasciare() {
+  if (!dirty) return true;
+  const ok = await conferma('Modifiche non salvate', 'Hai cambiato questo oggetto senza salvarlo. Vuoi lasciare perdere le modifiche?', 'Lascia perdere', 'Resta qui', true);
+  if (ok) setDirty(false);
+  return ok;
+}
+async function scegliCassetto(sid) {
+  if (!(await puoiLasciare())) return;
+  if (pickMode === 'list') { pickMode = null; picked.clear(); }
+  sel.sid = sid; sel.iid = null; draft = null; isNew = false;
+  if (query) { query = ''; $('#q').value = ''; }
+  renderAll();
+}
+async function scegliOggetto(iid) {
+  if (sel.iid === iid && !isNew) return;
+  if (!(await puoiLasciare())) return;
+  const f = findItem(iid); if (!f) return;
+  sel.iid = iid; if (!query) sel.sid = f.s.id;
+  draft = structuredClone(f.i); draft._sid = f.s.id; isNew = false;
+  renderTree(); renderList(); renderEditor();
+  $('#editorCol').scrollTop = 0;
+}
+function sposta(arr, idx, dir_) {
+  const j = idx + dir_;
+  if (j < 0 || j >= arr.length) return;
+  [arr[idx], arr[j]] = [arr[j], arr[idx]];
+  renderTree(); renderList(); persist();
+}
+
+async function chiediTesto(titolo, etichetta, valore = '') {
+  const inp = h('input', { type: 'text', id: 'dlgInp', value: valore, autocomplete: 'off', maxlength: '120' });
+  const err = h('span', { class: 'error-text' });
+  const corpo = h('div', { class: 'field' }, h('label', { for: 'dlgInp', text: etichetta }), inp, err);
+  const p = dialogo(titolo, corpo, [{ label: 'Annulla', value: null, cancel: true },
+    { label: 'OK', value: 'ok', primary: true, check: () => { if (inp.value.trim()) return true; err.textContent = 'Scrivi un nome.'; inp.focus(); return false; } }]);
+  setTimeout(() => { inp.focus(); inp.select(); }, 0);
+  return (await p) === 'ok' ? inp.value.trim() : null;
+}
+
+async function nuovoContenitore() {
+  const n = await chiediTesto('Nuovo contenitore', 'Nome del contenitore');
+  if (!n) return;
+  V.containers.push({ id: uid(), name: n, shelves: [] });
+  renderTree(); persist(); toast('Contenitore "' + n + '" creato. Ora aggiungi un cassetto.');
+}
+async function nuovoCassetto(c) {
+  const n = await chiediTesto('Nuovo cassetto in "' + c.name + '"', 'Nome del cassetto');
+  if (!n) return;
+  if (!(await puoiLasciare())) return;
+  const s = { id: uid(), name: n, items: [] };
+  c.shelves.push(s); collapsed.delete(c.id);
+  sel.sid = s.id; sel.iid = null; draft = null; isNew = false;
+  if (query) { query = ''; $('#q').value = ''; }
+  renderAll(); persist(); toast('Cassetto "' + n + '" creato.');
+}
+function menuBtn(label, value, extra = {}) { return { label, value, ...extra }; }
+async function menuContenitore(c) {
+  const i = V.containers.indexOf(c), n = c.shelves.reduce((a, s) => a + s.items.length, 0);
+  const r = await dialogo(c.name, `Contenitore con ${c.shelves.length} cassetti e ${n} oggetti.`, [
+    menuBtn('Annulla', null, { cancel: true }),
+    menuBtn('Elimina', 'del', { danger: true }),
+    ...(i > 0 ? [menuBtn('↑ Sposta su', 'up')] : []),
+    ...(i < V.containers.length - 1 ? [menuBtn('↓ Sposta giù', 'down')] : []),
+    menuBtn('Rinomina', 'ren'),
+    menuBtn('+ Cassetto', 'add', { primary: true })]);
+  if (r === 'add') return nuovoCassetto(c);
+  if (r === 'ren') { const nn = await chiediTesto('Rinomina contenitore', 'Nuovo nome', c.name); if (nn) { c.name = nn; renderAll(); persist(); toast('Rinominato.'); } }
+  if (r === 'up' || r === 'down') sposta(V.containers, i, r === 'up' ? -1 : 1);
+  if (r === 'del') {
+    const ok = await conferma('Eliminare il contenitore?', n
+      ? `Vuoi eliminare "${c.name}" con i suoi ${c.shelves.length} cassetti e ${n} oggetti? Non si può annullare.`
+      : `Vuoi eliminare "${c.name}"?`, 'Elimina', 'Annulla', true);
+    if (!ok) return;
+    if (c.shelves.some(s => s.id === sel.sid)) { sel.sid = null; sel.iid = null; draft = null; isNew = false; setDirty(false); }
+    V.containers.splice(V.containers.indexOf(c), 1);
+    renderAll(); persist(); toast('Eliminato.');
+  }
+}
+async function menuCassetto(c, s) {
+  const i = c.shelves.indexOf(s);
+  const altri = V.containers.filter(x => x !== c);
+  const r = await dialogo(c.name + ' › ' + s.name, `Cassetto con ${s.items.length} oggetti.`, [
+    menuBtn('Annulla', null, { cancel: true }),
+    menuBtn('Elimina', 'del', { danger: true }),
+    ...(i > 0 ? [menuBtn('↑ Sposta su', 'up')] : []),
+    ...(i < c.shelves.length - 1 ? [menuBtn('↓ Sposta giù', 'down')] : []),
+    ...(altri.length ? [menuBtn('Sposta in un altro contenitore…', 'move')] : []),
+    menuBtn('Rinomina', 'ren', { primary: true })]);
+  if (r === 'ren') { const nn = await chiediTesto('Rinomina cassetto', 'Nuovo nome', s.name); if (nn) { s.name = nn; renderAll(); persist(); toast('Rinominato.'); } }
+  if (r === 'up' || r === 'down') sposta(c.shelves, i, r === 'up' ? -1 : 1);
+  if (r === 'move') {
+    const selC = h('select', { id: 'dlgSel' }, altri.map(x => h('option', { value: x.id, text: x.name })));
+    const ok = await dialogo('Sposta "' + s.name + '"', h('div', { class: 'field' }, h('label', { for: 'dlgSel', text: 'Nuovo contenitore' }), selC),
+      [{ label: 'Annulla', value: false, cancel: true }, { label: 'Sposta', value: true, primary: true }]);
+    if (ok) {
+      const dest = altri.find(x => x.id === selC.value);
+      c.shelves.splice(c.shelves.indexOf(s), 1); dest.shelves.push(s); collapsed.delete(dest.id);
+      renderAll(); persist(); toast('Spostato in "' + dest.name + '".');
+    }
+  }
+  if (r === 'del') {
+    const ok = await conferma('Eliminare il cassetto?', s.items.length
+      ? `Vuoi eliminare "${s.name}" e i suoi ${s.items.length} oggetti? Non si può annullare.`
+      : `Vuoi eliminare "${s.name}"?`, 'Elimina', 'Annulla', true);
+    if (!ok) return;
+    if (sel.sid === s.id || s.items.some(x => x.id === sel.iid)) { sel.sid = null; sel.iid = null; draft = null; isNew = false; setDirty(false); }
+    c.shelves.splice(c.shelves.indexOf(s), 1);
+    renderAll(); persist(); toast('Eliminato.');
+  }
+}
+
+async function nuovoOggetto() {
+  const sid = sel.sid && findShelf(sel.sid) ? sel.sid : null;
+  if (!sid) { toast('Prima scegli un cassetto a sinistra.'); return; }
+  if (!(await puoiLasciare())) return;
+  const tipo = await dialogo('Nuovo oggetto', 'Che cosa vuoi aggiungere?', [
+    { label: 'Annulla', value: null, cancel: true },
+    { label: 'Nota', value: 'note' }, { label: 'Link', value: 'link' },
+    { label: 'Credenziale', value: 'cred', primary: true }]);
+  if (!tipo) return;
+  draft = { id: uid(), type: tipo, title: '', created: new Date().toISOString(), _sid: sid };
+  isNew = true; sel.iid = null; setDirty(false);
+  if (query) { query = ''; $('#q').value = ''; }
+  renderAll();
+  $('#editorCol').scrollTop = 0;
+  setTimeout(() => $(tipo === 'note' ? '#fText' : tipo === 'link' ? '#fUrl' : '#fTitle').focus(), 0);
+}
+function annullaNuovo() { draft = null; isNew = false; setDirty(false); renderEditor(); }
+
+async function salvaEditor(silenzioso = false) {
+  if (!draft) return;
+  const val = id => { const e = $('#' + id); return e ? e.value : undefined; };
+  const d = draft, err = $('#edErr');
+  if (err) err.textContent = '';
+  d.title = (val('fTitle') || '').trim();
+  if (d.type === 'cred') {
+    d.username = val('fUser').trim(); d.password = val('fPw'); d.url = val('fUrl').trim(); d.notes = val('fNotes');
+    if (!d.title) d.title = host(d.url) || d.username || '';
+    if (!d.title) { if (!silenzioso) { err.textContent = 'Scrivi un titolo (es. il nome del sito o del servizio).'; $('#fTitle').focus(); } return false; }
+  } else if (d.type === 'link') {
+    d.url = val('fUrl').trim(); d.notes = val('fNotes');
+    if (!d.url) { if (!silenzioso) { err.textContent = 'Scrivi l\'indirizzo del link.'; $('#fUrl').focus(); } return false; }
+    if (!d.title) d.title = host(d.url) || d.url;
+  } else {
+    d.text = val('fText');
+    if (!d.title) d.title = ((d.text || '').split('\n').find(r => r.trim()) || '').trim().slice(0, 60) || 'Nota';
+  }
+  d.expiry = val('fExp') || '';
+  const nuovoSid = val('fShelf') || d._sid;
+  d.updated = new Date().toISOString();
+  const pulito = Object.assign({}, d); delete pulito._sid;
+  const dest = findShelf(nuovoSid);
+  if (!dest) { if (!silenzioso) err.textContent = 'Il cassetto scelto non esiste più.'; return false; }
+  if (isNew) dest.s.items.push(pulito);
+  else {
+    const f = findItem(d.id);
+    if (!f) { dest.s.items.push(pulito); }
+    else if (f.s.id === nuovoSid) f.s.items[f.idx] = pulito;
+    else { f.s.items.splice(f.idx, 1); dest.s.items.push(pulito); }
+  }
+  d._sid = nuovoSid;
+  if (!query) sel.sid = nuovoSid;
+  sel.iid = d.id; isNew = false; setDirty(false);
+  if (!silenzioso) renderAll();
+  persist();
+  if (!silenzioso) toast('Salvato ✓');
+  return true;
+}
+async function eliminaOggetto() {
+  const f = draft && findItem(draft.id); if (!f) return;
+  const ok = await conferma('Eliminare?', `Vuoi eliminare "${f.i.title}"? Non si può annullare.`, 'Elimina', 'Annulla', true);
+  if (!ok) return;
+  f.s.items.splice(f.idx, 1);
+  draft = null; sel.iid = null; isNew = false; setDirty(false);
+  renderAll(); persist(); toast('Eliminato.');
+}
+
+async function dialogoGeneratore() {
+  const lung = h('input', { type: 'number', id: 'gLen', min: '8', max: '64', value: '20' });
+  const cb = (id, label) => h('label', { class: 'check-row', for: id }, h('input', { type: 'checkbox', id, checked: true }), h('span', { text: label }));
+  const out = h('input', { type: 'text', id: 'gOut', class: 'gen-out', readonly: true, 'aria-label': 'Password generata' });
+  const opts = h('div', {}, cb('gMai', 'Lettere maiuscole'), cb('gNum', 'Numeri'), cb('gSim', 'Simboli (!@#$…)'));
+  const rigenera = () => {
+    const n = Math.min(64, Math.max(8, parseInt(lung.value, 10) || 20));
+    out.value = generaPassword(n, { mai: $('#gMai', opts).checked, num: $('#gNum', opts).checked, sim: $('#gSim', opts).checked });
+  };
+  const corpo = h('div', { oninput: rigenera, onchange: rigenera },
+    h('div', { class: 'field' }, h('label', { for: 'gLen', text: 'Lunghezza' }), lung, h('span', { class: 'hint', text: 'Da 8 a 64 caratteri. 20 va bene quasi sempre.' })),
+    opts,
+    h('div', { class: 'field' }, h('label', { for: 'gOut', text: 'Password' }),
+      h('div', { class: 'row' }, out, h('button', { type: 'button', class: 'btn', text: 'Rigenera', onclick: rigenera }))));
+  rigenera();
+  const ok = await dialogo('Genera una password', corpo, [{ label: 'Annulla', value: false, cancel: true }, { label: 'Usa questa', value: true, primary: true }]);
+  return ok ? out.value : null;
+}
+
+/* ---- impostazioni ---- */
+async function impostazioni() {
+  const chiudiE = fn => () => { $('#dlgMsg').close(); fn(); };
+  const selLock = h('select', { id: 'sLock' }, [2, 5, 10, 15, 30, 60].map(m => h('option', { value: m, text: 'dopo ' + m + ' minuti' })));
+  selLock.value = String(V.settings.lock);
+  const selClip = h('select', { id: 'sClip' }, [15, 30, 60, 120].map(s => h('option', { value: s, text: 'dopo ' + s + ' secondi' })));
+  selClip.value = String(V.settings.clip);
+  const salvaOpz = () => { V.settings.lock = +selLock.value; V.settings.clip = +selClip.value; aggiornaPiede(); persist(); };
+  selLock.addEventListener('change', salvaOpz); selClip.addEventListener('change', salvaOpz);
+
+  const corpo = h('div', {},
+    h('fieldset', {}, h('legend', { text: 'Sicurezza' }),
+      h('div', { class: 'grid2' },
+        campo('sLock', 'Blocco automatico', selLock),
+        campo('sClip', 'Svuota gli appunti', selClip)),
+      h('span', { class: 'hint', text: 'Dopo quanto si chiude la cassaforte se non la usi, e dopo quanto tolgo una password copiata dagli appunti.' }),
+      h('div', { class: 'dlg-btns', style: 'margin-top:.9rem' },
+        h('button', { type: 'button', class: 'btn', text: 'Cambia password…', onclick: chiudiE(cambiaPassword) }),
+        h('button', { type: 'button', class: 'btn', text: 'Nuovo codice di recupero…', onclick: chiudiE(nuovoCodiceRecupero) }))),
+    h('fieldset', {}, h('legend', { text: 'File' }),
+      h('p', { class: 'where', text: 'cartella: ' + dir.name + ' · file: ' + FILE_NAME }),
+      h('p', { class: 'hint', text: 'Nella sottocartella "backup" tengo le ultime ' + BACKUP_KEEP + ' copie. Per ripristinarne una, rinominala ' + FILE_NAME + ' e mettila al posto di quella attuale (con Omnia chiusa).' }),
+      h('div', { class: 'dlg-btns' },
+        h('button', { type: 'button', class: 'btn', text: 'Scarica una copia cifrata…', onclick: esporta }),
+        h('button', { type: 'button', class: 'btn', text: 'Sposta in un\'altra cartella…', onclick: chiudiE(cambiaCartella) }))));
+  await dialogo('Impostazioni', corpo, [{ label: 'Chiudi', value: null, cancel: true, primary: true }]);
+}
+function aggiornaPiede() {
+  $('#statusRight').textContent = `Ctrl+S salva · Ctrl+F cerca · si blocca dopo ${V.settings.lock} min`;
+}
+async function cambiaPassword() {
+  const a = h('input', { type: 'password', id: 'cpOld', autocomplete: 'current-password' });
+  const p1 = h('input', { type: 'password', id: 'cpNew1', autocomplete: 'new-password' });
+  const p2 = h('input', { type: 'password', id: 'cpNew2', autocomplete: 'new-password' });
+  const err = h('span', { class: 'error-text' });
+  const corpo = h('div', {},
+    campo('cpOld', 'Password attuale', a), campo('cpNew1', 'Nuova password', p1, { hint: 'Almeno 8 caratteri.' }), campo('cpNew2', 'Ripeti la nuova password', p2), err);
+  setTimeout(() => a.focus(), 0);
+  const ok = await dialogo('Cambia password', corpo, [{ label: 'Annulla', value: false, cancel: true },
+    { label: 'Cambia', value: true, primary: true, check: () => {
+      if (!a.value) { err.textContent = 'Scrivi la password attuale.'; return false; }
+      if (p1.value.length < 8) { err.textContent = 'La nuova password deve avere almeno 8 caratteri.'; return false; }
+      if (p1.value !== p2.value) { err.textContent = 'Le due password nuove non sono uguali.'; return false; }
+      return true; } }]);
+  if (!ok) return;
+  status('Controllo la password…');
+  try { await unwrapDek(head.pw, a.value); } catch (e) { status('Pronto.'); toast('La password attuale non è giusta: non ho cambiato niente.', true); return; }
+  head.pw = await wrapDek(DEK, p1.value);
+  if (head.hint && head.hint.toLowerCase().includes(p1.value.toLowerCase())) head.hint = '';
+  await persist();
+  if (!pending) toast('Password cambiata ✓ Il codice di recupero resta lo stesso.');
+}
+async function nuovoCodiceRecupero() {
+  const ok = await conferma('Nuovo codice di recupero', 'Creo un nuovo codice di recupero: quello vecchio smetterà di funzionare. Continuo?', 'Crea il nuovo codice');
+  if (!ok) return;
+  const code = nuovoCodice();
+  head.rc = await wrapDek(DEK, normCodice(code));
+  await persist();
+  if (pending) return;
+  const chk = h('input', { type: 'checkbox', id: 'rcOk' });
+  const corpo = h('div', {},
+    h('p', { text: 'Scrivilo su carta e tienilo in un posto sicuro. Non lo vedrai più.' }),
+    h('div', { class: 'rcode', text: code }),
+    h('button', { type: 'button', class: 'btn', text: 'Copia il codice', onclick: () => copia(code, true) }),
+    h('label', { class: 'check-row', for: 'rcOk' }, chk, h('span', { text: 'Ho trascritto il codice in un posto sicuro.' })));
+  await dialogo('Il tuo nuovo codice di recupero', corpo, [{ label: 'Fatto', value: true, primary: true, check: () => { if (chk.checked) return true; toast('Spunta la casella quando l\'hai trascritto.'); return false; } }]);
+}
+async function esporta() {
+  const testo = await buildFile();
+  const a = h('a', { href: URL.createObjectURL(new Blob([testo], { type: 'application/json' })), download: `omnia-copia-${stamp().slice(0, 8)}.vault` });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  toast('Copia scaricata. È cifrata: si apre con la stessa password.');
+}
+async function cambiaCartella() {
+  let d;
+  try { d = await window.showDirectoryPicker({ id: 'omnia', mode: 'readwrite' }); } catch (e) { return; }
+  if (await d.isSameEntry(dir)) { toast('È già la cartella in uso.'); return; }
+  let esiste = false;
+  try { await d.getFileHandle(FILE_NAME); esiste = true; } catch (e) { /* non c'è */ }
+  if (esiste) {
+    const ok = await conferma('C\'è già una cassaforte', 'In quella cartella c\'è già un file ' + FILE_NAME + '. Vuoi chiudere questa cassaforte e aprire quella?', 'Apri quella');
+    if (!ok) return;
+    await blocca(true);
+    dir = d; await idbSet('dir', d); store.set('hint', null); nomeCartella(); mostraSuggerimento();
+    showPanel('pOpen');
+    return;
+  }
+  const ok = await conferma('Spostare la cassaforte?', `Copio la cassaforte in "${d.name}" e da ora uso quella. Il file nella cartella "${dir.name}" resta dov'è: se non ti serve più, cancellalo tu.`, 'Sposta');
+  if (!ok) return;
+  await saveChain;
+  const vecchia = dir;
+  try {
+    dir = d; lastMod = 0; lastBackup = 0;
+    await writeVaultFile(await buildFile());
+    await idbSet('dir', d);
+    $('#topSub').textContent = 'cartella: ' + d.name; nomeCartella();
+    status('Salvato alle ' + hhmm());
+    toast('Cassaforte spostata in "' + d.name + '" ✓');
+  } catch (e) {
+    dir = vecchia;
+    toast('Non sono riuscito a spostarla: ' + e.message, true);
+  }
+}
+
+/* ---- collegamenti ---- */
+$('#btnSettings').addEventListener('click', impostazioni);
+$('#q').addEventListener('input', e => {
+  query = e.target.value.trim().toLowerCase();
+  if (pickMode === 'list') { pickMode = null; picked.clear(); }
+  renderTree(); renderList();
+});
+$('#q').addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.target.value = ''; query = ''; renderTree(); renderList(); }
+});
+document.addEventListener('keydown', e => {
+  if (!isOpen() || $('#dlgMsg').open) return;
+  if (e.key === 'Escape' && pickMode && e.target !== $('#q')) { esciSelezione(); return; }
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === 's') {
+    e.preventDefault();
+    if (draft && (dirty || isNew)) salvaEditor(); else persist();
+  } else if (mod && e.key.toLowerCase() === 'f') {
+    e.preventDefault(); $('#q').focus(); $('#q').select();
+  }
+});
+
+avvio();
+</script>
+</body>
+</html>

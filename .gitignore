@@ -1,0 +1,11 @@
+# ⚠️ DATI PERSONALI: le casseforti non vanno MAI pubblicate
+*.vault
+backup/
+
+# File di sistema macOS
+.DS_Store
+
+# File temporanei e di editor
+*.tmp
+*.bak
+.vscode/
