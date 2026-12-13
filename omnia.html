@@ -280,6 +280,20 @@ mark { background: var(--hi-bg); color: inherit; border-bottom: 2px solid var(--
 .linkbtn { color: var(--primary); }
 .rcode { background: var(--veil-2); border-color: var(--line-strong); }
 
+/* trascina e rilascia: linea azzurra dove cade, bordo tratteggiato se entra dentro */
+.nav-item[draggable=true] { cursor: grab; }
+.el-row.dragging { opacity: .4; }
+.el-row.drop-into > .nav-item { border: 1px dashed var(--primary); background: color-mix(in srgb, var(--primary) 12%, transparent); }
+.el-row.drop-before { box-shadow: inset 0 2px 0 var(--primary); }
+.el-row.drop-after { box-shadow: inset 0 -2px 0 var(--primary); }
+
+/* cestino */
+.trash-sep { border-top: 1px solid var(--line); margin: .6rem .6rem .2rem; }
+.trash-item { flex: 1; min-width: 0; padding: .45rem .6rem; }
+.trash-item .el-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trash-item .el-sub { display: block; white-space: normal; overflow-wrap: anywhere; }
+.trash-acts { display: flex; gap: .25rem; }
+
 /* finestre sopra l'app: vetro più denso, app dietro sfocata */
 dialog { border-radius: 18px; background: color-mix(in srgb, var(--surface) 80%, transparent); border: 1px solid var(--glass-line);
   -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%);
@@ -631,15 +645,44 @@ function stamp() {
   const d = new Date(), p = n => String(n).padStart(2, '0');
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
+const BACKUP_DAYS = 7;
+const RE_RECENTE = /^omnia-(\d{8})-(\d{6})\.vault$/, RE_GIORNO = /^omnia-giorno-(\d{8})\.vault$/;
+async function scriviIn(d, nome, text) {
+  const fh = await d.getFileHandle(nome, { create: true });
+  const w = await fh.createWritable(); await w.write(text); await w.close();
+}
+/** Copie di sicurezza: le ultime BACKUP_KEEP, più la prima di ogni giorno per BACKUP_DAYS giorni. */
 async function backup(text) {
   const bd = await dir.getDirectoryHandle(BACKUP_DIR, { create: true });
-  const fh = await bd.getFileHandle(`omnia-${stamp()}.vault`, { create: true });
-  const w = await fh.createWritable(); await w.write(text); await w.close();
+  const st = stamp();
+  await scriviIn(bd, `omnia-${st}.vault`, text);
+  const giorno = `omnia-giorno-${st.slice(0, 8)}.vault`;
+  let esiste = true;
+  try { await bd.getFileHandle(giorno); } catch (e) { esiste = false; }
+  if (!esiste) await scriviIn(bd, giorno, text);
   lastBackup = Date.now();
-  const nomi = [];
-  for await (const [n, hd] of bd.entries()) if (hd.kind === 'file' && /^omnia-.*\.vault$/.test(n)) nomi.push(n);
-  nomi.sort();
-  while (nomi.length > BACKUP_KEEP) await bd.removeEntry(nomi.shift());
+  const rec = [], gg = [];
+  for await (const [n, hd] of bd.entries()) {
+    if (hd.kind !== 'file') continue;
+    if (RE_RECENTE.test(n)) rec.push(n); else if (RE_GIORNO.test(n)) gg.push(n);
+  }
+  rec.sort(); gg.sort();
+  while (rec.length > BACKUP_KEEP) await bd.removeEntry(rec.shift());
+  while (gg.length > BACKUP_DAYS) await bd.removeEntry(gg.shift());
+}
+async function elencoBackup() {
+  let bd;
+  try { bd = await dir.getDirectoryHandle(BACKUP_DIR); } catch (e) { return []; }
+  const out = [];
+  for await (const [n, hd] of bd.entries()) {
+    if (hd.kind !== 'file') continue;
+    const r = n.match(RE_RECENTE), g = n.match(RE_GIORNO);
+    if (!r && !g) continue;
+    // la data viene dal nome del file: le cartelle sincronizzate possono cambiare quella di modifica
+    const [d, t] = r ? [r[1], r[2]] : [g[1], '000000'];
+    out.push({ nome: n, giornaliero: !!g, chiave: d + t, quando: new Date(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8), +t.slice(0, 2), +t.slice(2, 4)), file: await hd.getFile() });
+  }
+  return out.sort((a, b) => b.chiave.localeCompare(a.chiave) || a.giornaliero - b.giornaliero);
 }
 /** Scrive il file. Se nel frattempo qualcun altro l'ha cambiato, chiede cosa fare. */
 async function writeVaultFile(text) {
@@ -673,13 +716,17 @@ const collapsed = new Set();
 let draft = null, isNew = false, dirty = false;
 let query = '';
 
-const TIPI = { cred: 'Credenziale', link: 'Link', note: 'Nota' };
-function vuota() { return { containers: [], settings: { lock: 5, clip: 30 } }; }
+const TIPI = { cred: 'Credenziale', link: 'Link', note: 'Nota', doc: 'Documento' };
+const TIPI_DOC = ['Carta d\'identità', 'Passaporto', 'Patente', 'Tessera sanitaria', 'Codice fiscale', 'Permesso di soggiorno', 'Altro'];
+const TRASH_DAYS = 30;
+function vuota() { return { containers: [], trash: [], settings: { lock: 5, clip: 30 } }; }
 function normalizza(v) {
   v = v && typeof v === 'object' ? v : vuota();
   if (!Array.isArray(v.containers)) v.containers = [];
   v.settings = Object.assign({ lock: 5, clip: 30 }, v.settings || {});
   for (const c of v.containers) { c.shelves = c.shelves || []; for (const s of c.shelves) s.items = s.items || []; }
+  const limite = Date.now() - TRASH_DAYS * 864e5;
+  v.trash = (Array.isArray(v.trash) ? v.trash : []).filter(t => t && t.data && Date.parse(t.deletedAt) > limite);
   return v;
 }
 async function buildFile() {
@@ -699,6 +746,121 @@ function findItem(iid) {
 }
 const allShelves = () => V.containers.flatMap(c => c.shelves.map(s => ({ c, s })));
 const isOpen = () => !!V;
+
+/* ---- cestino: quello che elimini resta qui per TRASH_DAYS giorni ---- */
+let vistaCestino = false;
+function nelCestino(kind, data, from) {
+  V.trash.unshift({ id: uid(), kind, data, from, deletedAt: new Date().toISOString() });
+}
+/** Chiude l'editor se l'oggetto aperto sparisce dalla vista (eliminato o finito nel cestino). */
+function chiudiSeDentro(itemIds, shelfIds = new Set()) {
+  if (draft && (itemIds.has(draft.id) || (isNew && shelfIds.has(draft._sid)))) { draft = null; sel.iid = null; isNew = false; setDirty(false); }
+  if (shelfIds.has(sel.sid)) sel.sid = null;
+}
+function cestinaOggetto(iid) {
+  const f = findItem(iid); if (!f) return;
+  f.s.items.splice(f.idx, 1);
+  nelCestino('item', f.i, { cid: f.c.id, cname: f.c.name, sid: f.s.id, sname: f.s.name });
+  chiudiSeDentro(new Set([iid]));
+}
+function cestinaCassetto(sid) {
+  const f = findShelf(sid); if (!f) return;
+  f.c.shelves.splice(f.c.shelves.indexOf(f.s), 1);
+  nelCestino('shelf', f.s, { cid: f.c.id, cname: f.c.name });
+  chiudiSeDentro(new Set(f.s.items.map(i => i.id)), new Set([sid]));
+}
+function cestinaContenitore(cid) {
+  const c = V.containers.find(x => x.id === cid); if (!c) return;
+  V.containers.splice(V.containers.indexOf(c), 1);
+  nelCestino('container', c, {});
+  chiudiSeDentro(new Set(c.shelves.flatMap(s => s.items.map(i => i.id))), new Set(c.shelves.map(s => s.id)));
+}
+function contenitoreDi(from) {
+  let c = V.containers.find(x => x.id === from.cid) || V.containers.find(x => x.name === from.cname);
+  if (!c) { c = { id: uid(), name: from.cname || 'Recuperati', shelves: [] }; V.containers.push(c); }
+  collapsed.delete(c.id);
+  return c;
+}
+function ripristina(tid) {
+  const k = V.trash.findIndex(t => t.id === tid); if (k < 0) return;
+  const t = V.trash[k], d = t.data;
+  let dove;
+  if (t.kind === 'container') {
+    if (V.containers.some(x => x.id === d.id)) d.id = uid();
+    V.containers.push(d); dove = null;
+  } else if (t.kind === 'shelf') {
+    const c = contenitoreDi(t.from);
+    if (findShelf(d.id)) d.id = uid();
+    c.shelves.push(d); dove = c.name;
+  } else {
+    let fs = findShelf(t.from.sid);
+    if (!fs) {
+      const c = contenitoreDi(t.from);
+      let s = c.shelves.find(x => x.name === t.from.sname);
+      if (!s) { s = { id: uid(), name: t.from.sname || 'Recuperati', items: [] }; c.shelves.push(s); }
+      fs = { c, s };
+    }
+    if (findItem(d.id)) d.id = uid();
+    fs.s.items.push(d); dove = fs.c.name + ' › ' + fs.s.name;
+  }
+  V.trash.splice(k, 1);
+  renderAll(); persist(); toast(dove ? 'Ripristinato in ' + dove + '.' : 'Ripristinato "' + d.name + '".');
+}
+function descriviCestino(t) {
+  const d = t.data;
+  if (t.kind === 'container') {
+    const n = d.shelves.reduce((a, s) => a + s.items.length, 0);
+    return { titolo: d.name, sub: 'contenitore · ' + pl(d.shelves.length, 'cassetto', 'cassetti') + ', ' + pl(n, 'oggetto', 'oggetti') };
+  }
+  if (t.kind === 'shelf') return { titolo: d.name, sub: 'cassetto · ' + pl(d.items.length, 'oggetto', 'oggetti') + ' · da ' + t.from.cname };
+  return { titolo: d.title || '(senza titolo)', sub: (TIPI[d.type] || 'oggetto').toLowerCase() + ' · da ' + t.from.cname + ' › ' + t.from.sname };
+}
+async function eliminaPerSempre(tid) {
+  const t = V.trash.find(x => x.id === tid); if (!t) return;
+  if (!(await conferma('Eliminare per sempre?', `"${descriviCestino(t).titolo}" sparirà definitivamente. Non si può annullare.`, 'Elimina per sempre', 'Annulla', true))) return;
+  V.trash.splice(V.trash.indexOf(t), 1);
+  renderAll(); persist(); toast('Eliminato per sempre.');
+}
+async function svuotaCestino() {
+  if (!V.trash.length) return;
+  if (!(await conferma('Svuotare il cestino?', `Elimino per sempre ${pl(V.trash.length, 'elemento', 'elementi')}. Non si può annullare.`, 'Svuota il cestino', 'Annulla', true))) return;
+  V.trash = [];
+  renderAll(); persist(); toast('Cestino svuotato.');
+}
+async function apriCestino() {
+  if (!(await puoiLasciare())) return;
+  pickMode = null; picked.clear();
+  vistaCestino = true; sel.iid = null; draft = null; isNew = false;
+  if (query) { query = ''; $('#q').value = ''; }
+  renderAll();
+}
+
+/* ---- spostamenti (usati dal trascina e rilascia) ---- */
+function inserisci(arr, el, targetId, pos) {
+  let k = targetId ? arr.findIndex(x => x.id === targetId) : -1;
+  if (k < 0) k = arr.length; else if (pos === 'after') k++;
+  arr.splice(k, 0, el);
+}
+function spostaOggettoIn(iid, sid, targetId, pos) {
+  const f = findItem(iid), dest = findShelf(sid); if (!f || !dest) return false;
+  f.s.items.splice(f.idx, 1);
+  inserisci(dest.s.items, f.i, targetId, pos);
+  if (draft && draft.id === iid) { draft._sid = sid; const fs = $('#fShelf'); if (fs) fs.value = sid; }
+  return f.s.id !== sid ? dest.c.name + ' › ' + dest.s.name : null;
+}
+function spostaCassettoIn(sid, cid, targetId, pos) {
+  const f = findShelf(sid), dest = V.containers.find(x => x.id === cid); if (!f || !dest) return false;
+  f.c.shelves.splice(f.c.shelves.indexOf(f.s), 1);
+  inserisci(dest.shelves, f.s, targetId, pos);
+  collapsed.delete(dest.id);
+  return f.c !== dest ? '"' + dest.name + '"' : null;
+}
+function spostaContenitore(cid, targetId, pos) {
+  const k = V.containers.findIndex(x => x.id === cid); if (k < 0) return false;
+  const [c] = V.containers.splice(k, 1);
+  inserisci(V.containers, c, targetId, pos);
+  return null;
+}
 
 /* =====================================================================
    Salvataggio
@@ -874,7 +1036,7 @@ function entra() {
   $('#app').classList.remove('hidden');
   $('#topSub').textContent = 'cartella: ' + dir.name;
   sel.sid = null; sel.iid = null; draft = null; isNew = false; setDirty(false);
-  query = ''; $('#q').value = '';
+  query = ''; $('#q').value = ''; vistaCestino = false;
   const ss = allShelves(); if (ss.length) sel.sid = ss[0].s.id;
   renderAll();
   lastAct = Date.now();
@@ -994,6 +1156,52 @@ function oggettiVisibili() {
   const fs = sel.sid && findShelf(sel.sid);
   return fs ? fs.s.items : [];
 }
+/* ---- trascina e rilascia ---- */
+let drag = null;   // { kind: 'item' | 'shelf' | 'container', id }
+function pulisciDrop() {
+  for (const e of document.querySelectorAll('.drop-into, .drop-before, .drop-after')) e.classList.remove('drop-into', 'drop-before', 'drop-after');
+}
+function trascinabile(btn, row, kind, id) {
+  btn.setAttribute('draggable', 'true');
+  btn.addEventListener('dragstart', e => {
+    drag = { kind, id };
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', '');
+    row.classList.add('dragging');
+  });
+  btn.addEventListener('dragend', () => { drag = null; row.classList.remove('dragging'); pulisciDrop(); });
+}
+/** accetta(drag, metà) restituisce 'into', 'before', 'after' oppure null; rilascia(drag, pos) fa lo spostamento. */
+function bersaglio(row, accetta, rilascia) {
+  const pos = e => {
+    if (!drag) return null;
+    const r = row.getBoundingClientRect();
+    return accetta(drag, e.clientY < r.top + r.height / 2 ? 'before' : 'after');
+  };
+  row.addEventListener('dragover', e => {
+    const p = pos(e); if (!p) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+    if (!row.classList.contains('drop-' + p)) { pulisciDrop(); row.classList.add('drop-' + p); }
+  });
+  row.addEventListener('dragleave', e => { if (!row.contains(e.relatedTarget)) row.classList.remove('drop-into', 'drop-before', 'drop-after'); });
+  row.addEventListener('drop', e => {
+    const p = pos(e); if (!p) return;
+    e.preventDefault();
+    const d = drag; drag = null; pulisciDrop();
+    rilascia(d, p);
+  });
+}
+function dopoSpostamento(dove) {
+  renderTree(); renderList(); persist();
+  if (dove) toast('Spostato in ' + dove + '.');
+}
+function lasciaNelCestino(d) {
+  if (d.kind === 'item') cestinaOggetto(d.id);
+  else if (d.kind === 'shelf') cestinaCassetto(d.id);
+  else cestinaContenitore(d.id);
+  renderAll(); persist(); toast('Spostato nel cestino.');
+}
+
 function renderHeads() {
   const n = picked.size;
   const elimina = h('button', { type: 'button', class: 'btn small danger', text: 'Elimina (' + n + ')', disabled: n === 0, onclick: eliminaSelezionati });
@@ -1010,6 +1218,9 @@ function renderHeads() {
     const [e, f] = $('#listActs').children;
     e.addEventListener('click', eliminaSelezionati); f.addEventListener('click', esciSelezione);
   }
+  if (vistaCestino && pickMode !== 'list') {
+    $('#listActs').replaceChildren(...(V.trash.length ? [h('button', { type: 'button', class: 'btn small danger', text: 'Svuota', title: 'Elimina per sempre tutto il cestino', onclick: svuotaCestino })] : []));
+  }
 }
 async function eliminaSelezionati() {
   if (!picked.size) return;
@@ -1021,21 +1232,16 @@ async function eliminaSelezionati() {
     const parti = [];
     if (conts.length) parti.push(pl(conts.length, 'contenitore', 'contenitori') + (nCass ? ' (con ' + pl(nCass, 'cassetto', 'cassetti') + ')' : ''));
     if (shelves.length) parti.push(pl(shelves.length, 'cassetto', 'cassetti'));
-    const testo = `Vuoi eliminare ${parti.join(' e ')}${nOgg ? ', con dentro ' + pl(nOgg, 'oggetto', 'oggetti') + ' in tutto' : ''}? Non si può annullare.`;
-    if (!(await conferma('Eliminare?', testo, 'Elimina', 'Annulla', true))) return;
-    const via = new Set([...conts.flatMap(c => c.shelves.map(s => s.id)), ...shelves.map(x => x.s.id)]);
-    const viaItem = new Set([...via].flatMap(sid => findShelf(sid).s.items.map(i => i.id)));
-    if (via.has(sel.sid)) { sel.sid = null; }
-    if ((draft && viaItem.has(draft.id)) || (draft && isNew && via.has(draft._sid))) { draft = null; sel.iid = null; isNew = false; setDirty(false); }
-    V.containers = V.containers.filter(c => !picked.has(c.id));
-    for (const c of V.containers) c.shelves = c.shelves.filter(s => !via.has(s.id));
-    toast('Eliminati: ' + parti.join(' e ') + '.');
+    const testo = `Sposto nel cestino ${parti.join(' e ')}${nOgg ? ', con dentro ' + pl(nOgg, 'oggetto', 'oggetti') + ' in tutto' : ''}? Potrai ripristinarli per ${TRASH_DAYS} giorni.`;
+    if (!(await conferma('Spostare nel cestino?', testo, 'Sposta nel cestino', 'Annulla', true))) return;
+    for (const x of shelves) cestinaCassetto(x.s.id);
+    for (const c of conts) cestinaContenitore(c.id);
+    toast('Nel cestino: ' + parti.join(' e ') + '.');
   } else {
     const ids = [...picked];
-    if (!(await conferma('Eliminare?', `Vuoi eliminare ${pl(ids.length, 'oggetto', 'oggetti')}? Non si può annullare.`, 'Elimina', 'Annulla', true))) return;
-    for (const id of ids) { const f = findItem(id); if (f) f.s.items.splice(f.idx, 1); }
-    if (draft && picked.has(draft.id)) { draft = null; sel.iid = null; isNew = false; setDirty(false); }
-    toast('Eliminati ' + pl(ids.length, 'oggetto', 'oggetti') + '.');
+    if (!(await conferma('Spostare nel cestino?', `Sposto nel cestino ${pl(ids.length, 'oggetto', 'oggetti')}? Potrai ripristinarli per ${TRASH_DAYS} giorni.`, 'Sposta nel cestino', 'Annulla', true))) return;
+    for (const id of ids) cestinaOggetto(id);
+    toast(pl(ids.length, 'oggetto spostato', 'oggetti spostati') + ' nel cestino.');
   }
   pickMode = null; picked.clear();
   renderAll(); persist();
@@ -1044,38 +1250,60 @@ async function eliminaSelezionati() {
 function renderTree() {
   const t = $('#tree');
   renderHeads();
-  if (!V.containers.length) {
-    t.replaceChildren(h('p', { class: 'empty', text: 'Ancora nessun contenitore. Usa "+ Contenitore".' }));
-    return;
-  }
   const scelta = pickMode === 'tree';
   const out = [];
-  if (scelta) out.push(h('p', { class: 'pick-hint', text: 'Spunta quello che vuoi eliminare.' }));
+  if (!V.containers.length) out.push(h('p', { class: 'empty', text: 'Ancora nessun contenitore. Usa "+ Contenitore".' }));
+  if (scelta) out.push(h('p', { class: 'pick-hint', text: 'Spunta quello che vuoi spostare nel cestino.' }));
   for (const c of V.containers) {
     const chiuso = collapsed.has(c.id) && !scelta;
     const n = c.shelves.reduce((a, s) => a + s.items.length, 0);
     const cPick = picked.has(c.id);
-    out.push(h('div', { class: 'el-row cont' },
-      scelta ? casella(c.id, c.name) : null,
-      h('button', { type: 'button', class: 'nav-item' + (scelta && cPick ? ' active' : ''), 'aria-expanded': scelta ? null : String(!chiuso), title: c.name,
-        onclick: () => { if (scelta) return togglePick(c.id); chiuso ? collapsed.delete(c.id) : collapsed.add(c.id); renderTree(); } },
-        h('span', { class: 'caret', 'aria-hidden': 'true', text: chiuso ? '▸' : '▾' }),
-        h('span', { class: 'el-title', text: c.name }),
-        h('span', { class: 'badge', text: n })),
-      scelta ? null : h('button', { type: 'button', class: 'btn icon', 'aria-label': 'Azioni per ' + c.name, title: 'Rinomina, sposta, elimina…', text: '⋯', onclick: () => menuContenitore(c) })));
+    const cBtn = h('button', { type: 'button', class: 'nav-item' + (scelta && cPick ? ' active' : ''), 'aria-expanded': scelta ? null : String(!chiuso), title: c.name,
+      onclick: () => { if (scelta) return togglePick(c.id); chiuso ? collapsed.delete(c.id) : collapsed.add(c.id); renderTree(); } },
+      h('span', { class: 'caret', 'aria-hidden': 'true', text: chiuso ? '▸' : '▾' }),
+      h('span', { class: 'el-title', text: c.name }),
+      h('span', { class: 'badge', text: n }));
+    const cRow = h('div', { class: 'el-row cont' },
+      scelta ? casella(c.id, c.name) : null, cBtn,
+      scelta ? null : h('button', { type: 'button', class: 'btn icon', 'aria-label': 'Azioni per ' + c.name, title: 'Rinomina, sposta, elimina…', text: '⋯', onclick: () => menuContenitore(c) }));
+    if (!scelta) {
+      trascinabile(cBtn, cRow, 'container', c.id);
+      bersaglio(cRow,
+        (d, meta) => d.kind === 'container' ? (d.id !== c.id ? meta : null)
+          : d.kind === 'shelf' ? (c.shelves.some(s => s.id === d.id) ? null : 'into') : null,
+        (d, pos) => dopoSpostamento(d.kind === 'container' ? spostaContenitore(d.id, c.id, pos) : spostaCassettoIn(d.id, c.id, null, 'after')));
+    }
+    out.push(cRow);
     if (chiuso) continue;
     for (const s of c.shelves) {
-      const att = scelta ? (cPick || picked.has(s.id)) : (sel.sid === s.id && !query);
-      out.push(h('div', { class: 'el-row sub' },
-        scelta ? casella(s.id, s.name, { checked: cPick || picked.has(s.id), disabled: cPick }) : null,
-        h('button', { type: 'button', class: 'nav-item' + (att ? ' active' : ''), 'aria-current': !scelta && att ? 'true' : null, title: c.name + ' › ' + s.name,
-          onclick: () => { if (scelta) { if (!cPick) togglePick(s.id); return; } scegliCassetto(s.id); } },
-          h('span', { class: 'el-title', text: s.name }),
-          h('span', { class: 'badge' + (contaScaduti(s.items) ? ' warn' : ''), title: contaScaduti(s.items) ? 'Contiene oggetti scaduti' : null, text: s.items.length })),
-        scelta ? null : h('button', { type: 'button', class: 'btn icon', 'aria-label': 'Azioni per ' + s.name, title: 'Rinomina, sposta, elimina…', text: '⋯', onclick: () => menuCassetto(c, s) })));
+      const att = scelta ? (cPick || picked.has(s.id)) : (sel.sid === s.id && !query && !vistaCestino);
+      const sBtn = h('button', { type: 'button', class: 'nav-item' + (att ? ' active' : ''), 'aria-current': !scelta && att ? 'true' : null, title: c.name + ' › ' + s.name,
+        onclick: () => { if (scelta) { if (!cPick) togglePick(s.id); return; } scegliCassetto(s.id); } },
+        h('span', { class: 'el-title', text: s.name }),
+        h('span', { class: 'badge' + (contaScaduti(s.items) ? ' warn' : ''), title: contaScaduti(s.items) ? 'Contiene oggetti scaduti' : null, text: s.items.length }));
+      const sRow = h('div', { class: 'el-row sub' },
+        scelta ? casella(s.id, s.name, { checked: cPick || picked.has(s.id), disabled: cPick }) : null, sBtn,
+        scelta ? null : h('button', { type: 'button', class: 'btn icon', 'aria-label': 'Azioni per ' + s.name, title: 'Rinomina, sposta, elimina…', text: '⋯', onclick: () => menuCassetto(c, s) }));
+      if (!scelta) {
+        trascinabile(sBtn, sRow, 'shelf', s.id);
+        bersaglio(sRow,
+          (d, meta) => d.kind === 'item' ? (s.items.some(i => i.id === d.id) ? null : 'into')
+            : d.kind === 'shelf' ? (d.id !== s.id ? meta : null) : null,
+          (d, pos) => dopoSpostamento(d.kind === 'item' ? spostaOggettoIn(d.id, s.id, null, 'after') : spostaCassettoIn(d.id, c.id, s.id, pos)));
+      }
+      out.push(sRow);
     }
     if (!c.shelves.length) out.push(h('p', { class: 'empty', text: 'Nessun cassetto.' }));
     if (!scelta) out.push(h('div', { class: 'add-shelf' }, h('button', { type: 'button', class: 'btn small', text: '+ Cassetto', onclick: () => nuovoCassetto(c) })));
+  }
+  if (!scelta) {
+    const tRow = h('div', { class: 'el-row' },
+      h('button', { type: 'button', class: 'nav-item' + (vistaCestino ? ' active' : ''), 'aria-current': vistaCestino ? 'true' : null, onclick: apriCestino,
+        title: 'Quello che elimini resta qui ' + TRASH_DAYS + ' giorni. Puoi anche trascinarci sopra oggetti e cassetti.' },
+        h('span', { class: 'el-title', text: 'Cestino' }),
+        h('span', { class: 'badge', text: V.trash.length })));
+    bersaglio(tRow, () => 'into', lasciaNelCestino);
+    out.push(h('div', { class: 'trash-sep' }), tRow);
   }
   t.replaceChildren(...out);
 }
@@ -1089,6 +1317,7 @@ function evidenzia(testo, q) {
 }
 function dettaglio(i) {
   if (i.type === 'cred') return i.username || host(i.url) || '';
+  if (i.type === 'doc') return [i.docType, i.holder].filter(Boolean).join(' · ');
   if (i.type === 'link') return host(i.url) || i.url || '';
   return (i.text || '').split('\n').find(r => r.trim()) || '';
 }
@@ -1103,12 +1332,16 @@ function rigaOggetto(i, s, conPercorso, idx) {
   const scelta = pickMode === 'list';
   const att = scelta ? picked.has(i.id) : sel.iid === i.id;
   const sub = [TIPI[i.type].toLowerCase(), dettaglio(i)].filter(Boolean).join(' · ');
-  const row = h('div', { class: 'el-row' },
-    scelta ? casella(i.id, i.title || 'oggetto senza titolo') : null,
-    h('button', { type: 'button', class: 'nav-item' + (att ? ' active' : ''), 'aria-current': !scelta && att ? 'true' : null, title: i.title || null,
-      onclick: () => scelta ? togglePick(i.id) : scegliOggetto(i.id) },
-      h('span', { class: 'el-title' }, evidenzia(i.title || '(senza titolo)', query)),
-      h('span', { class: 'el-sub' }, conPercorso || sub, badgeScadenza(i))));
+  const btn = h('button', { type: 'button', class: 'nav-item' + (att ? ' active' : ''), 'aria-current': !scelta && att ? 'true' : null, title: i.title || null,
+    onclick: () => scelta ? togglePick(i.id) : scegliOggetto(i.id) },
+    h('span', { class: 'el-title' }, evidenzia(i.title || '(senza titolo)', query)),
+    h('span', { class: 'el-sub' }, conPercorso || sub, badgeScadenza(i)));
+  const row = h('div', { class: 'el-row' }, scelta ? casella(i.id, i.title || 'oggetto senza titolo') : null, btn);
+  if (!scelta) trascinabile(btn, row, 'item', i.id);
+  if (!scelta && !conPercorso) {
+    bersaglio(row, (d, meta) => d.kind === 'item' && d.id !== i.id ? meta : null,
+      (d, pos) => dopoSpostamento(spostaOggettoIn(d.id, s.id, i.id, pos)));
+  }
   if (!conPercorso && !scelta) {
     row.append(h('div', { class: 'move' },
       h('button', { type: 'button', class: 'btn icon', 'aria-label': 'Sposta su', disabled: idx === 0, text: '↑', onclick: () => sposta(s.items, idx, -1) }),
@@ -1117,7 +1350,7 @@ function rigaOggetto(i, s, conPercorso, idx) {
   return row;
 }
 function testoRicerca(i, c, s) {
-  return [i.title, i.username, i.url, i.notes, i.text, c.name, s.name].filter(Boolean).join('\n').toLowerCase();
+  return [i.title, i.username, i.url, i.notes, i.text, i.docType, i.number, i.holder, i.issuer, c.name, s.name].filter(Boolean).join('\n').toLowerCase();
 }
 function rigaTutti() {
   const vis = oggettiVisibili();
@@ -1141,6 +1374,24 @@ function renderList() {
     l.replaceChildren(h('div', { class: 'group-head', text: ris.length + (ris.length === 1 ? ' oggetto' : ' oggetti') }),
       scelta ? rigaTutti() : null,
       ...ris.map(r => rigaOggetto(r.i, r.s, `${TIPI[r.i.type].toLowerCase()} · ${r.c.name} › ${r.s.name}`)));
+    return;
+  }
+  if (vistaCestino) {
+    $('#listTitle').textContent = 'Cestino';
+    const out = [h('div', { class: 'list-path', text: `Resta qui ${TRASH_DAYS} giorni, poi lo elimino per sempre.` })];
+    if (!V.trash.length) out.push(h('p', { class: 'empty', text: 'Il cestino è vuoto.' }));
+    for (const t of V.trash) {
+      const { titolo, sub } = descriviCestino(t);
+      const resta = Math.max(0, TRASH_DAYS - Math.floor((Date.now() - Date.parse(t.deletedAt)) / 864e5));
+      out.push(h('div', { class: 'el-row' },
+        h('div', { class: 'trash-item', title: titolo },
+          h('span', { class: 'el-title', text: titolo }),
+          h('span', { class: 'el-sub', text: sub + ' · ' + (resta <= 1 ? 'ultimo giorno' : 'ancora ' + resta + ' gg') })),
+        h('div', { class: 'trash-acts' },
+          h('button', { type: 'button', class: 'btn small', text: 'Ripristina', onclick: () => ripristina(t.id) }),
+          h('button', { type: 'button', class: 'btn small icon', text: '✕', title: 'Elimina per sempre', 'aria-label': 'Elimina per sempre ' + titolo, onclick: () => eliminaPerSempre(t.id) }))));
+    }
+    l.replaceChildren(...out);
     return;
   }
   $('#listTitle').textContent = 'Oggetti';
@@ -1175,7 +1426,9 @@ function apriUrl(u) {
 function renderEditor() {
   const ed = $('#editor');
   if (!draft) {
-    ed.replaceChildren(h('p', { class: 'empty', text: 'Scegli un oggetto, oppure creane uno con "+ Nuovo".' }));
+    ed.replaceChildren(h('p', { class: 'empty', text: vistaCestino
+      ? 'Quello che è nel cestino non si modifica: ripristinalo per riaprirlo.'
+      : 'Scegli un oggetto, oppure creane uno con "+ Nuovo".' }));
     return;
   }
   const d = draft;
@@ -1209,6 +1462,17 @@ function renderEditor() {
         h('button', { type: 'button', class: 'btn', text: 'Apri', onclick: () => apriUrl(fUrl.value) }),
         h('button', { type: 'button', class: 'btn', text: 'Copia', onclick: () => copia(fUrl.value, false) })] }),
       campo('fNotes', 'Note', h('textarea', { value: d.notes || '', rows: '4' })));
+  } else if (d.type === 'doc') {
+    const fNum = h('input', { type: 'text', class: 'mono', value: d.number || '', autocomplete: 'off', spellcheck: 'false' });
+    blocco.push(
+      campo('fDocType', 'Tipo di documento', h('input', { type: 'text', value: d.docType || '', list: 'tipiDoc', autocomplete: 'off', placeholder: 'es. Carta d\'identità' })),
+      h('datalist', { id: 'tipiDoc' }, TIPI_DOC.map(t => h('option', { value: t }))),
+      campo('fNum', 'Numero', fNum, { dopo: [h('button', { type: 'button', class: 'btn', text: 'Copia', onclick: () => copia(fNum.value, true) })] }),
+      h('div', { class: 'grid2' },
+        campo('fHolder', 'Intestatario', h('input', { type: 'text', value: d.holder || '', autocomplete: 'off' })),
+        campo('fIssuer', 'Rilasciato da', h('input', { type: 'text', value: d.issuer || '', autocomplete: 'off', placeholder: 'es. Comune di Milano' }))),
+      campo('fIssued', 'Data di rilascio', h('input', { type: 'date', value: d.issued || '' })),
+      campo('fNotes', 'Note', h('textarea', { value: d.notes || '', rows: '4' })));
   } else {
     const fText = h('textarea', { value: d.text || '', rows: '14' });
     blocco.push(campo('fText', 'Testo', fText, { cls: 'field-note' }),
@@ -1227,10 +1491,11 @@ function renderEditor() {
       h('div', { class: 'grid2' },
         campo('fShelf', 'Cassetto', fShelf),
         campo('fExp', 'Scadenza', fExp)),
-      h('span', { class: 'hint', text: 'Facoltativa. Ti avviso quando mancano 30 giorni.' })),
+      h('span', { class: 'hint', text: d.type === 'doc' ? 'La data di scadenza del documento: ti avviso quando mancano 30 giorni.' : 'Facoltativa. Ti avviso quando mancano 30 giorni.' })),
     h('span', { class: 'error-text', id: 'edErr', role: 'alert' }),
     h('div', { class: 'actions-bar' },
-      isNew ? null : h('button', { type: 'button', class: 'btn danger', text: 'Elimina', onclick: eliminaOggetto }),
+      isNew ? null : h('button', { type: 'button', class: 'btn danger', text: 'Elimina', title: 'Sposta nel cestino', onclick: eliminaOggetto }),
+      isNew ? null : h('button', { type: 'button', class: 'btn', text: 'Duplica', title: 'Crea una copia di questo oggetto', onclick: duplicaOggetto }),
       h('span', { class: 'grow' }),
       isNew ? h('button', { type: 'button', class: 'btn', text: 'Annulla', onclick: annullaNuovo }) : null,
       h('button', { type: 'submit', class: 'btn primary', text: 'Salva' })));
@@ -1258,7 +1523,7 @@ async function puoiLasciare() {
 async function scegliCassetto(sid) {
   if (!(await puoiLasciare())) return;
   if (pickMode === 'list') { pickMode = null; picked.clear(); }
-  sel.sid = sid; sel.iid = null; draft = null; isNew = false;
+  sel.sid = sid; sel.iid = null; draft = null; isNew = false; vistaCestino = false;
   if (query) { query = ''; $('#q').value = ''; }
   renderAll();
 }
@@ -1300,7 +1565,7 @@ async function nuovoCassetto(c) {
   if (!(await puoiLasciare())) return;
   const s = { id: uid(), name: n, items: [] };
   c.shelves.push(s); collapsed.delete(c.id);
-  sel.sid = s.id; sel.iid = null; draft = null; isNew = false;
+  sel.sid = s.id; sel.iid = null; draft = null; isNew = false; vistaCestino = false;
   if (query) { query = ''; $('#q').value = ''; }
   renderAll(); persist(); toast('Cassetto "' + n + '" creato.');
 }
@@ -1318,13 +1583,12 @@ async function menuContenitore(c) {
   if (r === 'ren') { const nn = await chiediTesto('Rinomina contenitore', 'Nuovo nome', c.name); if (nn) { c.name = nn; renderAll(); persist(); toast('Rinominato.'); } }
   if (r === 'up' || r === 'down') sposta(V.containers, i, r === 'up' ? -1 : 1);
   if (r === 'del') {
-    const ok = await conferma('Eliminare il contenitore?', n
-      ? `Vuoi eliminare "${c.name}" con i suoi ${c.shelves.length} cassetti e ${n} oggetti? Non si può annullare.`
-      : `Vuoi eliminare "${c.name}"?`, 'Elimina', 'Annulla', true);
+    const ok = await conferma('Spostare nel cestino?', (n
+      ? `Sposto nel cestino "${c.name}" con i suoi ${c.shelves.length} cassetti e ${n} oggetti?`
+      : `Sposto nel cestino "${c.name}"?`) + ` Potrai ripristinarlo per ${TRASH_DAYS} giorni.`, 'Sposta nel cestino', 'Annulla', true);
     if (!ok) return;
-    if (c.shelves.some(s => s.id === sel.sid)) { sel.sid = null; sel.iid = null; draft = null; isNew = false; setDirty(false); }
-    V.containers.splice(V.containers.indexOf(c), 1);
-    renderAll(); persist(); toast('Eliminato.');
+    cestinaContenitore(c.id);
+    renderAll(); persist(); toast('Spostato nel cestino.');
   }
 }
 async function menuCassetto(c, s) {
@@ -1350,13 +1614,12 @@ async function menuCassetto(c, s) {
     }
   }
   if (r === 'del') {
-    const ok = await conferma('Eliminare il cassetto?', s.items.length
-      ? `Vuoi eliminare "${s.name}" e i suoi ${s.items.length} oggetti? Non si può annullare.`
-      : `Vuoi eliminare "${s.name}"?`, 'Elimina', 'Annulla', true);
+    const ok = await conferma('Spostare nel cestino?', (s.items.length
+      ? `Sposto nel cestino "${s.name}" e i suoi ${s.items.length} oggetti?`
+      : `Sposto nel cestino "${s.name}"?`) + ` Potrai ripristinarlo per ${TRASH_DAYS} giorni.`, 'Sposta nel cestino', 'Annulla', true);
     if (!ok) return;
-    if (sel.sid === s.id || s.items.some(x => x.id === sel.iid)) { sel.sid = null; sel.iid = null; draft = null; isNew = false; setDirty(false); }
-    c.shelves.splice(c.shelves.indexOf(s), 1);
-    renderAll(); persist(); toast('Eliminato.');
+    cestinaCassetto(s.id);
+    renderAll(); persist(); toast('Spostato nel cestino.');
   }
 }
 
@@ -1366,7 +1629,7 @@ async function nuovoOggetto() {
   if (!(await puoiLasciare())) return;
   const tipo = await dialogo('Nuovo oggetto', 'Che cosa vuoi aggiungere?', [
     { label: 'Annulla', value: null, cancel: true },
-    { label: 'Nota', value: 'note' }, { label: 'Link', value: 'link' },
+    { label: 'Nota', value: 'note' }, { label: 'Link', value: 'link' }, { label: 'Documento', value: 'doc' },
     { label: 'Credenziale', value: 'cred', primary: true }]);
   if (!tipo) return;
   draft = { id: uid(), type: tipo, title: '', created: new Date().toISOString(), _sid: sid };
@@ -1374,7 +1637,7 @@ async function nuovoOggetto() {
   if (query) { query = ''; $('#q').value = ''; }
   renderAll();
   $('#editorCol').scrollTop = 0;
-  setTimeout(() => $(tipo === 'note' ? '#fText' : tipo === 'link' ? '#fUrl' : '#fTitle').focus(), 0);
+  setTimeout(() => $({ note: '#fText', link: '#fUrl', doc: '#fDocType' }[tipo] || '#fTitle').focus(), 0);
 }
 function annullaNuovo() { draft = null; isNew = false; setDirty(false); renderEditor(); }
 
@@ -1392,6 +1655,10 @@ async function salvaEditor(silenzioso = false) {
     d.url = val('fUrl').trim(); d.notes = val('fNotes');
     if (!d.url) { if (!silenzioso) { err.textContent = 'Scrivi l\'indirizzo del link.'; $('#fUrl').focus(); } return false; }
     if (!d.title) d.title = host(d.url) || d.url;
+  } else if (d.type === 'doc') {
+    d.docType = val('fDocType').trim(); d.number = val('fNum').trim(); d.holder = val('fHolder').trim();
+    d.issuer = val('fIssuer').trim(); d.issued = val('fIssued') || ''; d.notes = val('fNotes');
+    if (!d.title) d.title = [d.docType, d.holder].filter(Boolean).join(' – ') || 'Documento';
   } else {
     d.text = val('fText');
     if (!d.title) d.title = ((d.text || '').split('\n').find(r => r.trim()) || '').trim().slice(0, 60) || 'Nota';
@@ -1419,11 +1686,21 @@ async function salvaEditor(silenzioso = false) {
 }
 async function eliminaOggetto() {
   const f = draft && findItem(draft.id); if (!f) return;
-  const ok = await conferma('Eliminare?', `Vuoi eliminare "${f.i.title}"? Non si può annullare.`, 'Elimina', 'Annulla', true);
-  if (!ok) return;
-  f.s.items.splice(f.idx, 1);
-  draft = null; sel.iid = null; isNew = false; setDirty(false);
-  renderAll(); persist(); toast('Eliminato.');
+  cestinaOggetto(f.i.id);
+  renderAll(); persist(); toast(`"${f.i.title}" è nel cestino: puoi ripristinarlo per ${TRASH_DAYS} giorni.`);
+}
+async function duplicaOggetto() {
+  if (dirty && !(await salvaEditor())) return;
+  const f = draft && findItem(draft.id); if (!f) return;
+  const now = new Date().toISOString();
+  const dup = Object.assign(structuredClone(f.i), { id: uid(), title: (f.i.title || '') + ' (copia)', created: now, updated: now });
+  f.s.items.splice(f.idx + 1, 0, dup);
+  sel.iid = dup.id; if (!query) sel.sid = f.s.id;
+  draft = structuredClone(dup); draft._sid = f.s.id; isNew = false; setDirty(false);
+  renderAll(); persist();
+  $('#editorCol').scrollTop = 0;
+  setTimeout(() => { const t = $('#fTitle'); if (t) { t.focus(); t.select(); } }, 0);
+  toast('Copia creata: ora puoi modificarla.');
 }
 
 async function dialogoGeneratore() {
@@ -1466,8 +1743,11 @@ async function impostazioni() {
         h('button', { type: 'button', class: 'btn', text: 'Nuovo codice di recupero…', onclick: chiudiE(nuovoCodiceRecupero) }))),
     h('fieldset', {}, h('legend', { text: 'File' }),
       h('p', { class: 'where', text: 'cartella: ' + dir.name + ' · file: ' + FILE_NAME }),
-      h('p', { class: 'hint', text: 'Nella sottocartella "backup" tengo le ultime ' + BACKUP_KEEP + ' copie. Per ripristinarne una, rinominala ' + FILE_NAME + ' e mettila al posto di quella attuale (con Omnia chiusa).' }),
+      h('p', { class: 'hint', text: `Nella sottocartella "backup" tengo le ultime ${BACKUP_KEEP} copie (al massimo una ogni 10 minuti) e una copia al giorno per gli ultimi ${BACKUP_DAYS} giorni.` }),
       h('div', { class: 'dlg-btns' },
+        h('button', { type: 'button', class: 'btn', text: 'Crea un backup adesso', onclick: backupAdesso }),
+        h('button', { type: 'button', class: 'btn', text: 'Ripristina da un backup…', onclick: chiudiE(ripristinaBackup) })),
+      h('div', { class: 'dlg-btns', style: 'margin-top:.5rem' },
         h('button', { type: 'button', class: 'btn', text: 'Scarica una copia cifrata…', onclick: esporta }),
         h('button', { type: 'button', class: 'btn', text: 'Sposta in un\'altra cartella…', onclick: chiudiE(cambiaCartella) }))));
   await dialogo('Impostazioni', corpo, [{ label: 'Chiudi', value: null, cancel: true, primary: true }]);
@@ -1512,6 +1792,64 @@ async function nuovoCodiceRecupero() {
     h('label', { class: 'check-row', for: 'rcOk' }, chk, h('span', { text: 'Ho trascritto il codice in un posto sicuro.' })));
   await dialogo('Il tuo nuovo codice di recupero', corpo, [{ label: 'Fatto', value: true, primary: true, check: () => { if (chk.checked) return true; toast('Spunta la casella quando l\'hai trascritto.'); return false; } }]);
 }
+async function backupAdesso() {
+  await persist();
+  if (pending) return;
+  try {
+    const f = await readVaultFile();
+    if (!f) throw new Error('il file non c\'è');
+    await backup(f.text);
+    toast('Backup creato nella cartella "' + BACKUP_DIR + '" ✓');
+  } catch (e) { toast('Non riesco a creare il backup: ' + e.message, true); }
+}
+function quando(b) {
+  const giorno = b.quando.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  return b.giornaliero ? giorno + ' · copia del giorno' : giorno + ', ' + b.quando.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+}
+function contaDati(v) {
+  const n = v.containers.reduce((a, c) => a + c.shelves.reduce((b, s) => b + s.items.length, 0), 0);
+  return `${pl(v.containers.length, 'contenitore', 'contenitori')}, ${pl(n, 'oggetto', 'oggetti')}`;
+}
+async function ripristinaBackup() {
+  let lista;
+  try { lista = await elencoBackup(); } catch (e) { toast('Non riesco a leggere la cartella dei backup: ' + e.message, true); return; }
+  if (!lista.length) { toast('Non ci sono ancora backup nella cartella "' + BACKUP_DIR + '".'); return; }
+  const selB = h('select', { id: 'dlgBk' }, lista.map((b, k) => h('option', { value: k, text: quando(b) })));
+  const info = h('p', { class: 'hint', text: '' });
+  const letti = new Map();
+  const leggi = async k => {
+    if (!letti.has(k)) {
+      try { letti.set(k, normalizza(JSON.parse(dec.decode(await aesDec(DEK, parseFile(await lista[k].file.text()).data))))); }
+      catch (e) { letti.set(k, null); }
+    }
+    return letti.get(k);
+  };
+  const mostra = async () => {
+    const k = +selB.value, v = await leggi(k);
+    if (+selB.value !== k) return;
+    info.textContent = v ? 'Contiene ' + contaDati(v) + '. Adesso ne hai ' + contaDati(V) + '.'
+      : 'Questo backup non si apre con la chiave di questa cassaforte: forse è di un\'altra cassaforte.';
+  };
+  selB.addEventListener('change', mostra); mostra();
+  const corpo = h('div', {},
+    h('div', { class: 'field' }, h('label', { for: 'dlgBk', text: 'Backup' }), selB), info,
+    h('p', { class: 'hint', text: 'Prima di ripristinare salvo una copia dello stato attuale, così puoi sempre tornare indietro. La password resta quella di adesso.' }));
+  const ok = await dialogo('Ripristina da un backup', corpo, [{ label: 'Annulla', value: false, cancel: true },
+    { label: 'Ripristina', value: true, primary: true }]);
+  if (!ok) return;
+  const v = await leggi(+selB.value);
+  if (!v) { toast('Questo backup non si apre con la chiave di questa cassaforte.', true); return; }
+  if (dirty && draft) await salvaEditor(true);
+  await saveChain;
+  try { const cur = await readVaultFile(); if (cur) await backup(cur.text); }
+  catch (e) { toast('Non riesco a salvare lo stato attuale, quindi non ripristino: ' + e.message, true); return; }
+  V = v; vistaCestino = false; pickMode = null; picked.clear();
+  sel.sid = null; sel.iid = null; draft = null; isNew = false; setDirty(false);
+  const ss = allShelves(); if (ss.length) sel.sid = ss[0].s.id;
+  renderAll(); aggiornaPiede();
+  await persist();
+  if (!pending) toast('Backup di ' + quando(lista[+selB.value]) + ' ripristinato ✓');
+}
 async function esporta() {
   const testo = await buildFile();
   const a = h('a', { href: URL.createObjectURL(new Blob([testo], { type: 'application/json' })), download: `omnia-copia-${stamp().slice(0, 8)}.vault` });
@@ -1555,6 +1893,7 @@ $('#btnSettings').addEventListener('click', impostazioni);
 $('#q').addEventListener('input', e => {
   query = e.target.value.trim().toLowerCase();
   if (pickMode === 'list') { pickMode = null; picked.clear(); }
+  if (query) vistaCestino = false;
   renderTree(); renderList();
 });
 $('#q').addEventListener('keydown', e => {
