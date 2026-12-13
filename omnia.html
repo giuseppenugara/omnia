@@ -4,36 +4,55 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Omnia</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><clipPath id='c'><rect width='32' height='32' rx='7'/></clipPath><g clip-path='url(%23c)'><rect width='32' height='32' fill='%23003153'/><rect y='27' width='32' height='5' fill='%23d9822b'/></g><text x='16' y='19.5' font-family='monospace' font-size='13' font-weight='bold' fill='%23ffffff' text-anchor='middle'>om</text></svg>">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%2317212A'/><rect x='6' y='25' width='20' height='2.5' rx='1.25' fill='%238FD3F7'/><text x='16' y='19.5' font-family='monospace' font-size='13' font-weight='bold' fill='%23E8EFF4' text-anchor='middle'>om</text></svg>">
 <style>
-/* ---- variante Blu di Prussia: colori (riga sotto la banda in arancio) ---- */
+/* ---- palette Ghiacciaio: token originali (chiaro qui, scuro sotto) ---- */
 :root {
-  --bg: #edf1f4; --panel: #f5f7f9; --panel-2: #fbfcfd; --line: #d3dce3; --line-strong: #9badbb;
-  --text: #1f2a33; --muted: #536373; --accent: #003153; --accent-text: #ffffff;
-  --ok: #2e7d32; --warn: #a15c00; --danger: #b81432; --focus: #3a6ea5;
-  --brand: #003153; --brand-text: #ffffff; --brand-line: #d9822b; --title: #003153;
-  --hi: #2f6ea3; --hi-bg: #e1ebf3;
-  --mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
-  --sans: system-ui, -apple-system, "Segoe UI", Inter, Roboto, sans-serif;
+  --bg:#ECF1F5; --surface:#FFFFFF; --line:#D4DDE5;
+  --ink:#14202A; --ink-muted:#536472; --on-fill:#FFFFFF;
+  --primary:#145E86; --accent-y:#8F6A00; --accent-soft:#FFF3C4;
+  --success:#22744A; --warning:#A55A10; --danger-c:#B23434;
+  --glass-line: rgba(255,255,255,.75); --glass-hi: rgba(255,255,255,.9);
+  --glass-shadow: 0 12px 40px rgba(20,32,42,.14);
+  --veil: rgba(255,255,255,.55); --veil-2: rgba(255,255,255,.75);
+  --stage-base: linear-gradient(160deg, #F4F8FB 0%, #E3ECF3 55%, #EEF0E6 100%);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0b1620; --panel: #11212e; --panel-2: #172a39; --line: #24394b; --line-strong: #44607a;
-    --text: #e4eaef; --muted: #9fb0c0; --accent: #e4eaef; --accent-text: #0b1620;
-    --ok: #6fbf73; --warn: #e0a040; --danger: #ef6b7a; --focus: #7aa7d8;
-    --brand: #00243d; --brand-text: #ffffff; --brand-line: #e0913f; --title: #9cc6e6;
-    --hi: #f0a050; --hi-bg: #3a2a1a;
+    --bg:#0D1318; --surface:#17212A; --line:#283744;
+    --ink:#E8EFF4; --ink-muted:#9AAAB8; --on-fill:#0D1318;
+    --primary:#8FD3F7; --accent-y:#FFE066; --accent-soft:#2E2A14;
+    --success:#6FD39C; --warning:#FFA65C; --danger-c:#FF8080;
+    --glass-line: color-mix(in srgb, #E8EFF4 14%, transparent); --glass-hi: rgba(255,255,255,.10);
+    --glass-shadow: 0 12px 40px rgba(0,0,0,.35);
+    --veil: color-mix(in srgb, #17212A 58%, transparent); --veil-2: color-mix(in srgb, #17212A 70%, transparent);
+    --stage-base: linear-gradient(160deg, #15212B 0%, #1B2B38 50%, #141C23 100%);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0b1620; --panel: #11212e; --panel-2: #172a39; --line: #24394b; --line-strong: #44607a;
-  --text: #e4eaef; --muted: #9fb0c0; --accent: #e4eaef; --accent-text: #0b1620;
-  --ok: #6fbf73; --warn: #e0a040; --danger: #ef6b7a; --focus: #7aa7d8;
-  --brand: #00243d; --brand-text: #ffffff; --brand-line: #e0913f; --title: #9cc6e6;
-  --hi: #f0a050; --hi-bg: #3a2a1a;
-  color-scheme: dark;
+    --bg:#0D1318; --surface:#17212A; --line:#283744;
+    --ink:#E8EFF4; --ink-muted:#9AAAB8; --on-fill:#0D1318;
+    --primary:#8FD3F7; --accent-y:#FFE066; --accent-soft:#2E2A14;
+    --success:#6FD39C; --warning:#FFA65C; --danger-c:#FF8080;
+    --glass-line: color-mix(in srgb, #E8EFF4 14%, transparent); --glass-hi: rgba(255,255,255,.10);
+    --glass-shadow: 0 12px 40px rgba(0,0,0,.35);
+    --veil: color-mix(in srgb, #17212A 58%, transparent); --veil-2: color-mix(in srgb, #17212A 70%, transparent);
+    --stage-base: linear-gradient(160deg, #15212B 0%, #1B2B38 50%, #141C23 100%);
+    color-scheme: dark;
+}
+/* ---- nomi della guida NgLab collegati ai token Ghiacciaio: i componenti non cambiano ---- */
+:root {
+  --panel: var(--surface); --panel-2: var(--veil-2);
+  --line-strong: color-mix(in srgb, var(--ink) 16%, transparent);
+  --text: var(--ink); --muted: var(--ink-muted);
+  --accent: var(--accent-y); --accent-text: var(--on-fill);
+  --ok: var(--success); --warn: var(--warning); --danger: var(--danger-c); --focus: var(--accent-y);
+  --title: var(--ink); --hi: var(--primary); --hi-bg: color-mix(in srgb, var(--primary) 16%, transparent);
+  --hover: color-mix(in srgb, var(--ink) 6%, transparent);
+  --mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Inter, Roboto, sans-serif;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -157,26 +176,6 @@ dialog h3 { margin: 0 0 .6rem; font-weight: 500; }
 }
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
 
-/* ---- variante Blu di Prussia: banda in alto con riga arancio ---- */
-header.top { background: var(--brand); color: var(--brand-text); border-bottom: 4px solid var(--brand-line); }
-header.top .logo { border-color: currentColor; }
-header.top .top-sub { color: inherit; opacity: .85; }
-header.top .btn { background: transparent; color: var(--brand-text); border-color: rgba(255,255,255,.45); }
-header.top .btn:hover { border-color: var(--brand-text); }
-header.top .dirty-dot { color: #ffd08a; }
-.col-head h2, legend, dialog h3 { color: var(--title); }
-.col-head h2 { font-weight: 600; }
-.editor-head h1 { color: var(--title); }
-.start-card { padding: 0; overflow: hidden; background: var(--panel-2); }
-.start-band { background: var(--brand); color: var(--brand-text); border-bottom: 4px solid var(--brand-line); padding: 1rem 2rem; display: flex; align-items: center; gap: .8rem; }
-.start-band h1 { margin: 0; }
-.start-card .start-band .logo { margin: 0; border-color: currentColor; width: 36px; height: 36px; }
-.start-body { padding: 1.4rem 2rem 2rem; }
-input[type=checkbox], input[type=radio] { accent-color: var(--hi); }
-.col-nav .badge, .badge.hi { color: var(--hi); border-color: var(--hi); background: var(--hi-bg); }
-.btn.cur { color: var(--hi); border-color: var(--hi); background: var(--hi-bg); }
-mark { background: var(--hi-bg); color: inherit; border-bottom: 2px solid var(--hi); }
-
 /* ---- Omnia: elementi propri, costruiti con le variabili della guida ---- */
 @media (min-width: 901px) { .cols { grid-template-columns: 300px 320px 1fr; } }
 input[type=password] { width: 100%; background: var(--panel-2); border: 1px solid var(--line-strong); border-radius: 6px; padding: .5rem .6rem; height: 2.5rem; line-height: 1.2; }
@@ -189,8 +188,6 @@ input.mono { font-family: var(--mono); font-size: .9rem; }
 .where { font-family: var(--mono); font-size: .78rem; color: var(--muted); word-break: break-all; }
 .rcode { font-family: var(--mono); font-size: 1.2rem; letter-spacing: .06em; text-align: center; padding: .8rem 1rem; margin: .8rem 0; border: 1px dashed var(--line-strong); border-radius: 8px; background: var(--panel); word-break: break-all; user-select: all; }
 
-#q { width: 15rem; height: 2.1rem; padding: .3rem .6rem; background: rgba(255,255,255,.1); color: var(--brand-text); border-color: rgba(255,255,255,.45); }
-#q::placeholder { color: var(--brand-text); opacity: .7; }
 
 .tree { padding: .3rem 0 .8rem; }
 .tree .el-row .nav-item { display: flex; align-items: center; }
@@ -218,6 +215,95 @@ dialog .grid2 { align-items: end; }
   .editor .row { flex-wrap: wrap; }
   .editor .row > input { flex-basis: 100%; }
   .dlg-actions .btn { flex: 1 1 auto; justify-content: center; }
+}
+
+/* ---- Ghiacciaio: pannelli di vetro sospesi su un cielo di ghiaccio ---- */
+body {
+  background:
+    radial-gradient(40% 55% at 8% 12%, color-mix(in srgb, var(--primary) 42%, transparent), transparent 70%),
+    radial-gradient(35% 45% at 55% 0%, color-mix(in srgb, var(--primary) 22%, transparent), transparent 70%),
+    radial-gradient(38% 50% at 92% 88%, color-mix(in srgb, var(--accent-y) 32%, transparent), transparent 70%),
+    var(--stage-base);
+  background-attachment: fixed;
+}
+#app { padding: .7rem; gap: .7rem; }
+.cols { gap: .7rem; }
+
+/* i pannelli: barra in alto, colonne, barra di stato, scheda iniziale */
+header.top, .col, footer.status, .start-card {
+  background: var(--veil);
+  -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid var(--glass-line);
+  box-shadow: inset 0 1px 0 var(--glass-hi), var(--glass-shadow);
+}
+header.top { border-radius: 16px; }
+.col { border-radius: 16px; }
+.col:last-child { border-right: 1px solid var(--glass-line); }
+footer.status { border-radius: 12px; }
+.top-title, .editor-head h1, .start-card h1, dialog h3 { color: var(--text); }
+
+/* scheda iniziale */
+.start-card { padding: 0; overflow: hidden; border-radius: 18px; }
+.start-band { display: flex; align-items: center; gap: .8rem; padding: 1.1rem 2rem; border-bottom: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); }
+.start-band h1 { margin: 0; }
+.start-card .start-band .logo { margin: 0; width: 36px; height: 36px; }
+.start-body { padding: 1.4rem 2rem 2rem; }
+.start-body h2 { color: var(--text); }
+
+/* intestazioni fisse e barra delle azioni: velo leggero sopra l'elenco che scorre */
+.col-head { background: color-mix(in srgb, var(--surface) 35%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-bottom: 1px solid var(--glass-line); }
+.actions-bar { background: color-mix(in srgb, var(--surface) 35%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-top: 1px solid var(--glass-line); }
+.col-head h2, legend { color: var(--muted); font-weight: 600; letter-spacing: .08em; }
+
+/* dentro il vetro niente fondi pieni: velo più denso, bordi in ink */
+fieldset { background: var(--veil-2); border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); border-radius: 12px; }
+.btn, .badge, input[type=text], input[type=url], input[type=email], input[type=number], input[type=date], input[type=search], input[type=password], textarea, select {
+  background: var(--veil-2); border-color: var(--line-strong); }
+.btn, input[type=text], input[type=url], input[type=email], input[type=number], input[type=date], input[type=search], input[type=password], textarea, select { border-radius: 8px; }
+.btn:hover { border-color: var(--primary); }
+.btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
+.btn.danger { background: transparent; color: var(--danger); border-color: var(--danger); }
+#q { width: 15rem; height: 2.1rem; padding: .3rem .6rem; color: var(--text); }
+#q::placeholder { color: var(--muted); opacity: 1; }
+
+/* elenchi: selezione azzurra velata con barretta a sinistra */
+.nav-item { border-radius: 10px; }
+.nav-item:hover { background: var(--hover); }
+.nav-item.active { background: color-mix(in srgb, var(--primary) 16%, transparent); border-color: color-mix(in srgb, var(--primary) 55%, transparent); box-shadow: inset 3px 0 0 var(--primary); }
+
+/* piccoli segnali in azzurro */
+input[type=checkbox], input[type=radio] { accent-color: var(--primary); }
+.badge.hi { color: var(--hi); border-color: var(--hi); background: var(--hi-bg); }
+.badge.warn { color: var(--warn); border-color: var(--warn); }
+.btn.cur { color: var(--hi); border-color: var(--hi); background: var(--hi-bg); }
+mark { background: var(--hi-bg); color: inherit; border-bottom: 2px solid var(--hi); }
+.linkbtn { color: var(--primary); }
+.rcode { background: var(--veil-2); border-color: var(--line-strong); }
+
+/* finestre sopra l'app: vetro più denso, app dietro sfocata */
+dialog { border-radius: 18px; background: color-mix(in srgb, var(--surface) 80%, transparent); border: 1px solid var(--glass-line);
+  -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: inset 0 1px 0 var(--glass-hi), var(--glass-shadow); }
+dialog::backdrop { background: color-mix(in srgb, var(--bg) 40%, transparent); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+
+/* avvisi: pillola con l'ombra del vetro (senza sfocatura, perché compare e scompare) */
+#toast { border-radius: 99px; padding: .55rem 1.2rem; background: color-mix(in srgb, var(--surface) 94%, transparent); color: var(--text); border: 1px solid var(--glass-line); box-shadow: var(--glass-shadow); }
+#toast.err { background: var(--danger); color: var(--on-fill); border-color: var(--danger); }
+
+/* piano B: browser senza vetro o "riduci trasparenza" attivo → superfici piene */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root:root:root { --veil: var(--surface); --veil-2: var(--surface); }
+  header.top, .col, footer.status, .start-card, dialog, .col-head, .actions-bar { background: var(--surface); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root:root:root { --veil: var(--surface); --veil-2: var(--surface); }
+  header.top, .col, footer.status, .start-card, dialog, .col-head, .actions-bar { background: var(--surface); }
+  * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}
+@media (max-width: 900px) {
+  #app { padding: .5rem; gap: .5rem; }
+  .cols { gap: .5rem; }
+  .col { border: 1px solid var(--glass-line); }
 }
 </style>
 <script>try { const t = localStorage.getItem('omnia:tema'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
